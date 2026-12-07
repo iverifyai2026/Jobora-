@@ -19,5 +19,7 @@
   "include": [
     "src",
     "ingest",
-    "api", "vite.config.ts"]
+    "api",
+    "worker",
+    "vite.config.ts"]
 }
