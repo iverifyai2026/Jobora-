@@ -1,0 +1,473 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import maplibregl from 'maplibre-gl'
+import type { FeatureCollection, Point } from 'geojson'
+import type { Job } from '../data/jobs'
+import type { Bounds, JobViewport } from '../lib/jobsRepository'
+import type { ColorTheme } from '../lib/theme'
+
+/**
+ * Free, key-less mapping stack:
+ *  - MapLibre GL JS for rendering (open source, BSD)
+ *  - OpenFreeMap "Liberty" style and vector tiles (free public service)
+ *  - OpenStreetMap data, credited on screen
+ */
+const STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty'
+const JOBS_SOURCE = 'jobs'
+
+type Focus = { lat: number; lng: number; zoom: number; nonce: number }
+
+type Props = {
+  jobs: Job[]
+  selectedJobId: string | null
+  onSelectJob: (job: Job) => void
+  onViewportChange: (viewport: JobViewport) => void
+  focus: Focus | null
+  loading: boolean
+  theme: ColorTheme
+}
+
+const EMPTY: FeatureCollection<Point> = { type: 'FeatureCollection', features: [] }
+
+/**
+ * The Liberty style ships one bright cartography set. These palettes recolour
+ * it into Jobora's palette, once for day and once for night, without forking
+ * the provider's style.
+ */
+type MapPalette = {
+  background: string
+  waterFill: string
+  parkFill: string
+  buildingFill: string
+  landFill: string
+  boundary: string
+  waterLine: string
+  road: string
+  roadCasing: string
+  genericLine: string
+  rasterOpacity: number
+  rasterSaturation: number
+  rasterContrast: number
+  hillshadeExaggeration: number
+  hillshadeShadow: string
+  labelLand: string
+  labelWater: string
+  labelHalo: string
+  pointFill: string
+  pointStroke: string
+  clusterStroke: string
+  clusterInk: string
+  selectedFill: string
+  selectedStroke: string
+  selectedOpacity: number
+}
+
+const MAP_PALETTES: Record<ColorTheme, MapPalette> = {
+  dark: {
+    background: '#06080a',
+    waterFill: '#08120f',
+    parkFill: '#0b150f',
+    buildingFill: '#0a0e0b',
+    landFill: '#080a09',
+    boundary: '#26382d',
+    waterLine: '#0e201a',
+    road: '#151d18',
+    roadCasing: '#101712',
+    genericLine: '#121a15',
+    rasterOpacity: 0.12,
+    rasterSaturation: -0.9,
+    rasterContrast: 0.1,
+    hillshadeExaggeration: 0.2,
+    hillshadeShadow: '#000000',
+    labelLand: '#c7dccd',
+    labelWater: '#3f6d5c',
+    labelHalo: 'rgba(3, 6, 5, 0.92)',
+    pointFill: '#c6ff3f',
+    pointStroke: '#04120a',
+    clusterStroke: 'rgba(198, 255, 63, 0.35)',
+    clusterInk: '#0a1206',
+    selectedFill: '#ffffff',
+    selectedStroke: '#c6ff3f',
+    selectedOpacity: 0.18,
+  },
+  light: {
+    background: '#eef2e9',
+    waterFill: '#cfe3e6',
+    parkFill: '#dcebd2',
+    buildingFill: '#e5eae0',
+    landFill: '#f1f4ec',
+    boundary: '#b6c4b1',
+    waterLine: '#a9cdd2',
+    road: '#ffffff',
+    roadCasing: '#dde4d8',
+    genericLine: '#d3dbcf',
+    rasterOpacity: 0.18,
+    rasterSaturation: -0.45,
+    rasterContrast: 0.05,
+    hillshadeExaggeration: 0.12,
+    hillshadeShadow: '#cbd5c5',
+    labelLand: '#415046',
+    labelWater: '#567f88',
+    labelHalo: 'rgba(247, 250, 244, 0.95)',
+    pointFill: '#a9e521',
+    pointStroke: '#2c4a12',
+    clusterStroke: 'rgba(78, 122, 22, 0.3)',
+    clusterInk: '#0a1206',
+    selectedFill: '#0d1712',
+    selectedStroke: '#4a8700',
+    selectedOpacity: 0.16,
+  },
+}
+
+function readViewport(map: maplibregl.Map): JobViewport {
+  const bounds = map.getBounds()
+  const box: Bounds = {
+    west: bounds.getWest(),
+    south: bounds.getSouth(),
+    east: bounds.getEast(),
+    north: bounds.getNorth(),
+  }
+  return { bounds: box, zoom: map.getZoom() }
+}
+
+function setPaint(map: maplibregl.Map, layer: string, property: string, value: unknown) {
+  try {
+    map.setPaintProperty(layer, property, value as never)
+  } catch {
+    // A provider layer may reject the override; skip it.
+  }
+}
+
+function applyJoboraTheme(map: maplibregl.Map, palette: MapPalette) {
+  for (const layer of map.getStyle().layers ?? []) {
+    const tags = `${layer.id} ${'source-layer' in layer ? String(layer['source-layer']) : ''}`.toLowerCase()
+    try {
+      if (layer.type === 'background') {
+        map.setPaintProperty(layer.id, 'background-color', palette.background)
+      } else if (layer.type === 'fill') {
+        const color = /water|ocean|river|lake|bay/.test(tags)
+          ? palette.waterFill
+          : /park|wood|grass|forest|landcover|golf|cemetery|pitch/.test(tags)
+            ? palette.parkFill
+            : /building/.test(tags)
+              ? palette.buildingFill
+              : palette.landFill
+        map.setPaintProperty(layer.id, 'fill-color', color)
+        // Liberty outlines parks in bright green; keep every fill edge matched.
+        map.setPaintProperty(layer.id, 'fill-outline-color', color)
+      } else if (layer.type === 'line') {
+        const color = /boundary|admin/.test(tags)
+          ? palette.boundary
+          : /water|river|stream|ocean/.test(tags)
+            ? palette.waterLine
+            : /casing|rail/.test(tags)
+              ? palette.roadCasing
+              : /road|highway|street|bridge|tunnel/.test(tags)
+                ? palette.road
+                : palette.genericLine
+        map.setPaintProperty(layer.id, 'line-color', color)
+      } else if (layer.type === 'raster') {
+        // The Liberty style ships a Natural Earth shaded-relief raster.
+        map.setPaintProperty(layer.id, 'raster-opacity', palette.rasterOpacity)
+        map.setPaintProperty(layer.id, 'raster-saturation', palette.rasterSaturation)
+        map.setPaintProperty(layer.id, 'raster-contrast', palette.rasterContrast)
+      } else if (layer.type === 'hillshade') {
+        map.setPaintProperty(layer.id, 'hillshade-exaggeration', palette.hillshadeExaggeration)
+        map.setPaintProperty(layer.id, 'hillshade-shadow-color', palette.hillshadeShadow)
+      } else if (layer.type === 'symbol') {
+        if (/poi|transit/.test(tags)) {
+          map.setLayoutProperty(layer.id, 'visibility', 'none')
+          continue
+        }
+        const isWater = /water|marine|ocean/.test(tags)
+        map.setPaintProperty(layer.id, 'text-color', isWater ? palette.labelWater : palette.labelLand)
+        map.setPaintProperty(layer.id, 'text-halo-color', palette.labelHalo)
+        map.setPaintProperty(layer.id, 'text-halo-width', 1.2)
+      }
+    } catch {
+      // A few provider layers reject paint overrides; skip them.
+    }
+  }
+
+  // Job layers are created once, so restyle them alongside the basemap.
+  setPaint(map, 'job-points', 'circle-color', palette.pointFill)
+  setPaint(map, 'job-points', 'circle-stroke-color', palette.pointStroke)
+  setPaint(map, 'job-clusters', 'circle-stroke-color', palette.clusterStroke)
+  setPaint(map, 'job-cluster-count', 'text-color', palette.clusterInk)
+  setPaint(map, 'job-selected', 'circle-color', palette.selectedFill)
+  setPaint(map, 'job-selected', 'circle-opacity', palette.selectedOpacity)
+  setPaint(map, 'job-selected', 'circle-stroke-color', palette.selectedStroke)
+}
+
+function addJobLayers(map: maplibregl.Map, palette: MapPalette) {
+  map.addSource(JOBS_SOURCE, {
+    type: 'geojson',
+    data: EMPTY,
+    cluster: true,
+    clusterRadius: 48,
+    clusterMaxZoom: 12,
+    promoteId: 'id',
+  })
+
+  map.addLayer({
+    id: 'job-glow',
+    type: 'circle',
+    source: JOBS_SOURCE,
+    filter: ['!', ['has', 'point_count']],
+    paint: {
+      'circle-radius': 13,
+      'circle-color': '#c6ff3f',
+      'circle-opacity': 0.14,
+      'circle-blur': 1,
+    },
+  })
+
+  map.addLayer({
+    id: 'job-clusters',
+    type: 'circle',
+    source: JOBS_SOURCE,
+    filter: ['has', 'point_count'],
+    paint: {
+      'circle-color': ['step', ['get', 'point_count'], '#c6ff3f', 12, '#a8f52a', 60, '#7fdc14'],
+      'circle-radius': ['step', ['get', 'point_count'], 16, 12, 20, 60, 26],
+      'circle-opacity': 0.92,
+      'circle-stroke-color': palette.clusterStroke,
+      'circle-stroke-width': 6,
+      'circle-stroke-opacity': 0.25,
+    },
+  })
+
+  map.addLayer({
+    id: 'job-cluster-count',
+    type: 'symbol',
+    source: JOBS_SOURCE,
+    filter: ['has', 'point_count'],
+    layout: {
+      'text-field': ['get', 'point_count_abbreviated'],
+      'text-size': 12,
+      'text-font': ['Noto Sans Bold'],
+      'text-allow-overlap': true,
+    },
+    paint: {
+      'text-color': palette.clusterInk,
+    },
+  })
+
+  map.addLayer({
+    id: 'job-points',
+    type: 'circle',
+    source: JOBS_SOURCE,
+    filter: ['!', ['has', 'point_count']],
+    paint: {
+      'circle-radius': 6,
+      'circle-color': palette.pointFill,
+      'circle-stroke-color': palette.pointStroke,
+      'circle-stroke-width': 2,
+    },
+  })
+
+  map.addLayer({
+    id: 'job-selected',
+    type: 'circle',
+    source: JOBS_SOURCE,
+    filter: ['==', ['get', 'id'], ''],
+    paint: {
+      'circle-radius': 11,
+      'circle-color': palette.selectedFill,
+      'circle-opacity': palette.selectedOpacity,
+      'circle-stroke-color': palette.selectedStroke,
+      'circle-stroke-width': 2.5,
+    },
+  })
+}
+
+export default function MapView({ jobs, selectedJobId, onSelectJob, onViewportChange, focus, loading, theme }: Props) {
+  const containerRef = useRef<HTMLDivElement>(null)
+  const mapRef = useRef<maplibregl.Map | null>(null)
+  const [ready, setReady] = useState(false)
+
+  const selectRef = useRef(onSelectJob)
+  const viewportRef = useRef(onViewportChange)
+  const jobsRef = useRef(jobs)
+  const themeRef = useRef(theme)
+  useEffect(() => {
+    selectRef.current = onSelectJob
+    viewportRef.current = onViewportChange
+    jobsRef.current = jobs
+    themeRef.current = theme
+  })
+
+  useEffect(() => {
+    const container = containerRef.current
+    if (!container) return
+
+    const map = new maplibregl.Map({
+      container,
+      style: STYLE_URL,
+      center: [12, 20],
+      zoom: 1,
+      minZoom: 0.6,
+      maxZoom: 18,
+      maxPitch: 65,
+      attributionControl: false,
+      dragRotate: true,
+      renderWorldCopies: true,
+      fadeDuration: 200,
+    })
+    mapRef.current = map
+
+    map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-right')
+    map.addControl(new maplibregl.ScaleControl({ maxWidth: 96, unit: 'metric' }), 'top-right')
+    map.touchZoomRotate.enableRotation()
+
+    let moveTimer: number | undefined
+    const emitViewport = () => {
+      window.clearTimeout(moveTimer)
+      moveTimer = window.setTimeout(() => viewportRef.current(readViewport(map)), 180)
+    }
+
+    map.on('load', () => {
+      const palette = MAP_PALETTES[themeRef.current]
+      addJobLayers(map, palette)
+      applyJoboraTheme(map, palette)
+      // Start with the whole world in frame on any screen size.
+      map.fitBounds(
+        [
+          [-169, -56],
+          [179, 74],
+        ],
+        { padding: 8, animate: false, maxZoom: 2 },
+      )
+      setReady(true)
+      viewportRef.current(readViewport(map))
+    })
+    map.on('moveend', emitViewport)
+
+    map.on('click', 'job-clusters', (event) => {
+      const feature = event.features?.[0]
+      if (!feature) return
+      const clusterId = feature.properties?.cluster_id as number | undefined
+      const coordinates = (feature.geometry as Point).coordinates as [number, number]
+      if (clusterId === undefined) return
+      const source = map.getSource(JOBS_SOURCE) as maplibregl.GeoJSONSource
+      source.getClusterExpansionZoom(clusterId).then((zoom) => {
+        map.easeTo({ center: coordinates, zoom, duration: 500 })
+      })
+    })
+
+    map.on('click', 'job-points', (event) => {
+      const feature = event.features?.[0]
+      const id = feature?.properties?.id as string | undefined
+      if (!id) return
+      const job = jobsRef.current.find((entry) => entry.id === id)
+      if (job) selectRef.current(job)
+    })
+
+    for (const layer of ['job-clusters', 'job-points']) {
+      map.on('mouseenter', layer, () => {
+        map.getCanvas().style.cursor = 'pointer'
+      })
+      map.on('mouseleave', layer, () => {
+        map.getCanvas().style.cursor = ''
+      })
+    }
+
+    map.on('error', (event) => {
+      const message = event.error?.message ?? ''
+      if (/style|tile|network|fetch/i.test(message)) {
+        console.warn('[jobora] map resource error:', message)
+      }
+    })
+
+    return () => {
+      window.clearTimeout(moveTimer)
+      map.remove()
+      mapRef.current = null
+      setReady(false)
+    }
+  }, [])
+
+  // Day/night switch: repaint the basemap and job markers in place.
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !ready) return
+    applyJoboraTheme(map, MAP_PALETTES[theme])
+  }, [theme, ready])
+
+  const collection = useMemo<FeatureCollection<Point>>(() => {
+    const features: FeatureCollection<Point>['features'] = []
+    for (const job of jobs) {
+      if (job.lat === null || job.lng === null) continue
+      features.push({
+        type: 'Feature',
+        id: job.id,
+        geometry: { type: 'Point', coordinates: [job.lng, job.lat] },
+        properties: {
+          id: job.id,
+          title: job.title,
+          company: job.company,
+          city: job.city,
+          country: job.country,
+          salary: job.salary,
+          employmentType: job.employmentType,
+          workArrangement: job.workArrangement,
+        },
+      })
+    }
+    return { type: 'FeatureCollection', features }
+  }, [jobs])
+
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !ready) return
+    const source = map.getSource(JOBS_SOURCE) as maplibregl.GeoJSONSource | undefined
+    if (!source) return
+    source.setData(collection)
+  }, [collection, ready])
+
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !ready) return
+    map.setFilter('job-selected', ['==', ['get', 'id'], selectedJobId ?? ''])
+  }, [selectedJobId, ready])
+
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !ready || !focus) return
+    map.easeTo({ center: [focus.lng, focus.lat], zoom: focus.zoom, duration: 900 })
+  }, [focus, ready])
+
+  return (
+    <div className="map-stage">
+      <div className="map" ref={containerRef} aria-label="Global map of open jobs" role="application" />
+
+      <div className="map-credit">
+        ©{' '}
+        <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
+          OpenStreetMap
+        </a>{' '}
+        contributors · Tiles by{' '}
+        <a href="https://openfreemap.org" target="_blank" rel="noreferrer">
+          OpenFreeMap
+        </a>
+        ·{' '}
+        <a href="https://maplibre.org" target="_blank" rel="noreferrer">
+          MapLibre
+        </a>
+      </div>
+
+      {loading && (
+        <div className="map-loading" role="status">
+          <span className="spinner" />
+          Updating map
+        </div>
+      )}
+
+      {!loading && jobs.length === 0 && (
+        <div className="map-empty">
+          <strong>No open roles in this area</strong>
+          <span>Pan the map or clear a filter to see more jobs.</span>
+        </div>
+      )}
+    </div>
+  )
+}

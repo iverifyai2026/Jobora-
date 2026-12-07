@@ -1,0 +1,9 @@
+node_modules
+dist
+.DS_Store
+*.local
+
+# Secrets and the local job database never belong in git
+.env
+.env.*
+data/
