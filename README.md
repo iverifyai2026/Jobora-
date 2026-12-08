@@ -62,7 +62,9 @@ the environment the scheduler provides.
 | `JOBORA_BACKFILL_TARGET` | `50000` | |
 | `JOBORA_WEEKLY_TARGET` | `20000` | |
 | `JOBORA_REQUEST_INTERVAL_MS` | `1100` | A free key allows one request per second. |
-| `SUPABASE_DB_URL` | — | Postgres connection string; enables the Supabase mirror. |
+| `SUPABASE_DB_URL` | — | Postgres connection string for the Node `ingest`/`mirror` commands only. The Worker never reads it. |
+| `SUPABASE_URL` | — | Worker: project URL, e.g. `https://<ref>.supabase.co`. |
+| `SUPABASE_SERVICE_ROLE_KEY` | — | Worker: server-side Supabase key. Use `service_role` or a newer `sb_secret_…` key. Never ship it to the browser. |
 
 ### Cloud copy (Supabase)
 
@@ -81,13 +83,64 @@ store a duplicate.
 - The trailing `payload` JSON of the local file is not copied (nothing reads it), which
 keeps the copy small; every column the read API serves is there.
 - RLS is enabled on every table with no policies, and `anon`/`authenticated` have no access
-to the schema. Only a direct Postgres connection reads or writes it.
+to the schema. Only the Node mirror (direct Postgres) and the Worker's `security definer`
+RPC functions read or write it.
 - `status` compares the two copies and says when they are out of sync.
 
 The connection string must be the **session pooler** URL (`aws-0-<region>.pooler.supabase.com`,
 user `postgres.<ref>`): the direct `db.<ref>.supabase.co` host is IPv6-only and is not
 reachable from an IPv4 network. Keep it in `SUPABASE_DB_URL` — `.env` (gitignored) or
 Project settings → Secrets.
+
+### Cloudflare Worker database path
+
+The Worker talks to Supabase over HTTPS only, through PostgREST RPC. There is no
+PostgreSQL client, no connection string, no Hyperdrive binding and no TLS exemption in
+the Worker bundle — `pg` is only used by the local `ingest`/`mirror` commands. That also
+sidesteps the private Supabase pooler CA that Workers cannot verify.
+
+`supabase/rpc.sql` holds the SQL side. It adds (and nothing else — no table, row or
+trigger is modified) these `security definer` functions in `public`, because `public` is
+the schema PostgREST exposes:
+
+| Function | Used by |
+| --- | --- |
+| `jobora_api_health()` | `GET /api/health` |
+| `jobora_api_countries()` | name -> country-code lookup for the `country` filter |
+| `jobora_api_jobs(p_filters jsonb, p_limit int)` | `GET /api/jobs` — filters, bbox, totals, pagination |
+| `jobora_api_sync_read(p_month text)` | cursors and the month's spent records |
+| `jobora_api_sync_lock(p_owner, p_ttl_seconds)` / `jobora_api_sync_unlock(p_owner)` | overlap protection |
+| `jobora_api_sync_write(...)` | one changes page: upserts, tombstones/deletes, cursors, quota |
+| `jobora_api_purge_expired()` | deletes rows explicitly marked `expired_at` |
+
+- Every function is `security definer` with a fixed `search_path`, and only
+  `service_role` may execute it; `public`, `anon` and `authenticated` are revoked. The job
+  tables stay RLS-enabled and unreachable from the REST API.
+- A sync page is one transaction, so rows, tombstones, cursors and quota accounting land
+  together. The existing `before insert` trigger still drops tombstoned job ids, so a
+  replayed page cannot resurrect an expired listing, and `on conflict (job_id)` keeps
+  write deduplication in the database rather than in JavaScript.
+- Overlap protection is a short-lived row in `sync_state` (no advisory sessions exist over
+  REST); a claim left by a killed run expires after 10 minutes.
+- Reads retry once on a transport error, timeout, 429 or 5xx. Writes never retry on their
+  own: a timeout may mean the transaction committed, and replaying it could spend Headcount
+  quota twice.
+
+The Worker only requires `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`. Apply the SQL
+once per project (dashboard SQL editor, or paste `supabase/rpc.sql`), then:
+
+```bash
+npx wrangler secret put SUPABASE_URL                 # https://<ref>.supabase.co
+npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY    # service_role or sb_secret_… key
+npx wrangler secret put HEADCOUNTLABS_API_KEY
+npx wrangler secret put JOBORA_SYNC_SECRET           # enables POST /api/sync
+npx wrangler deploy
+```
+
+`SUPABASE_URL` must be `https://`. For local `wrangler dev`, put the same two values in
+`.env.local` (gitignored) — never commit a service key, and never paste it into the
+frontend: only the Worker reads it. If a sync started by hand needs a smaller run, add
+`?records=<n>`; the scheduled Cron job (`0 */6 * * *`) needs no token.
 
 ### A note on coordinates
 

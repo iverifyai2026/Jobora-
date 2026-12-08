@@ -1,14 +1,29 @@
-import type { Env } from './db'
-import { withClient } from './db'
+import type { Env } from './supabase'
+import { rpc } from './supabase'
 import { normalizeJob } from '../ingest/normalize'
 import type { HeadcountJob, JobsChangesResponse } from '../ingest/types'
 import type { JobRow } from '../ingest/store'
+
+/**
+ * Headcount Labs -> Supabase sync, run from the Worker.
+ *
+ * The provider calls and the budget rules are unchanged. What changed is how a
+ * page is persisted: one `jobora_api_sync_write` RPC applies the upserts,
+ * tombstones/deletes, cursors and quota accounting in a single transaction, so a
+ * page either lands completely or not at all.
+ *
+ * Overlap protection cannot use a session advisory lock any more (every
+ * PostgREST call is its own connection), so a short-lived row in
+ * `jobora.sync_state` is claimed instead; a claim left behind by a killed
+ * invocation expires after SYNC_LOCK_TTL_SECONDS.
+ */
 
 const BASE_URL = 'https://api.headcountlabs.com'
 const MONTHLY_LIMIT = 100_000
 const RUN_BUDGET = 20_000
 const PAGE_SIZE = 1_000
 const MIN_INTERVAL_MS = 1_100
+const SYNC_LOCK_TTL_SECONDS = 600
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
@@ -71,107 +86,32 @@ async function fetchChanges(env: Env, after: string | null, since: string, limit
   throw new Error('Headcount Labs request failed')
 }
 
-async function getState(client: any, key: string): Promise<string | null> {
-  const res = await client.query('SELECT value FROM jobora.sync_state WHERE key = $1', [key])
-  const value = res.rows[0]?.value
-  return typeof value === 'string' ? value : null
-}
-
-async function setState(client: any, key: string, value: string): Promise<void> {
-  await client.query(
-    `INSERT INTO jobora.sync_state (key, value, updated_at) VALUES ($1, $2, now())
-     ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
-    [key, value],
-  )
-}
-
-async function upsertJobs(client: any, rows: JobRow[]): Promise<void> {
-  if (rows.length === 0) return
-  const payload = JSON.stringify(
-    rows.map((row) => ({
-      job_id: row.jobId,
-      title: row.title,
-      employer: row.employer,
-      city: row.city,
-      region: row.region,
-      country: row.country,
-      lat: row.lat,
-      lng: row.lng,
-      work_arrangement: row.workArrangement,
-      employment_type: row.employmentType,
-      pay_min: row.payMin,
-      pay_max: row.payMax,
-      pay_currency: row.payCurrency,
-      pay_interval: row.payInterval,
-      apply_url: row.applyUrl,
-      posting_url: row.postingUrl,
-      currentness: row.currentness,
-      stale: row.stale,
-      posted_at: row.postedAt,
-      first_seen_at: row.firstSeenAt,
-      updated_at: row.updatedAt,
-      fetched_at: row.fetchedAt,
-    })),
-  )
-  await client.query(
-    `WITH source AS (
-       SELECT * FROM jsonb_to_recordset($1::jsonb) AS x(
-         job_id text, title text, employer text, city text, region text, country text,
-         lat double precision, lng double precision, work_arrangement text, employment_type text,
-         pay_min double precision, pay_max double precision, pay_currency text, pay_interval text,
-         apply_url text, posting_url text, currentness text, stale boolean,
-         posted_at text, first_seen_at text, updated_at text, fetched_at text
-       )
-     )
-     INSERT INTO jobora.jobs (
-       job_id, title, employer, city, region, country, lat, lng,
-       work_arrangement, employment_type, pay_min, pay_max, pay_currency, pay_interval,
-       apply_url, posting_url, currentness, stale, posted_at, first_seen_at, updated_at, fetched_at
-     )
-     SELECT
-       job_id, title, employer, city, region, country, lat, lng,
-       work_arrangement, employment_type, pay_min, pay_max, pay_currency, pay_interval,
-       apply_url, posting_url, COALESCE(currentness, 'current'), COALESCE(stale, false),
-       jobora.try_timestamptz(posted_at),
-       jobora.try_timestamptz(first_seen_at),
-       jobora.try_timestamptz(updated_at),
-       COALESCE(jobora.try_timestamptz(fetched_at), now())
-     FROM source
-     ON CONFLICT (job_id) DO UPDATE SET
-       title = EXCLUDED.title,
-       employer = EXCLUDED.employer,
-       city = EXCLUDED.city,
-       region = EXCLUDED.region,
-       country = EXCLUDED.country,
-       lat = EXCLUDED.lat,
-       lng = EXCLUDED.lng,
-       work_arrangement = EXCLUDED.work_arrangement,
-       employment_type = EXCLUDED.employment_type,
-       pay_min = EXCLUDED.pay_min,
-       pay_max = EXCLUDED.pay_max,
-       pay_currency = EXCLUDED.pay_currency,
-       pay_interval = EXCLUDED.pay_interval,
-       apply_url = EXCLUDED.apply_url,
-       posting_url = EXCLUDED.posting_url,
-       currentness = EXCLUDED.currentness,
-       stale = EXCLUDED.stale,
-       posted_at = EXCLUDED.posted_at,
-       first_seen_at = COALESCE(jobora.jobs.first_seen_at, EXCLUDED.first_seen_at),
-       updated_at = EXCLUDED.updated_at,
-       fetched_at = EXCLUDED.fetched_at`,
-    [payload],
-  )
-}
-
-async function deleteExpired(client: any, jobIds: string[], expiredAt: string): Promise<void> {
-  if (jobIds.length === 0) return
-  await client.query(
-    `INSERT INTO jobora.expired_jobs (job_id, expired_at)
-     SELECT unnest($1::text[]), $2::timestamptz
-     ON CONFLICT (job_id) DO NOTHING`,
-    [jobIds, expiredAt],
-  )
-  await client.query('DELETE FROM jobora.jobs WHERE job_id = ANY($1::text[]) ', [jobIds])
+/** The RPC takes the same snake_case payload the pg version bound as jsonb. */
+function toPayload(row: JobRow) {
+  return {
+    job_id: row.jobId,
+    title: row.title,
+    employer: row.employer,
+    city: row.city,
+    region: row.region,
+    country: row.country,
+    lat: row.lat,
+    lng: row.lng,
+    work_arrangement: row.workArrangement,
+    employment_type: row.employmentType,
+    pay_min: row.payMin,
+    pay_max: row.payMax,
+    pay_currency: row.payCurrency,
+    pay_interval: row.payInterval,
+    apply_url: row.applyUrl,
+    posting_url: row.postingUrl,
+    currentness: row.currentness,
+    stale: row.stale,
+    posted_at: row.postedAt,
+    first_seen_at: row.firstSeenAt,
+    updated_at: row.updatedAt,
+    fetched_at: row.fetchedAt,
+  }
 }
 
 export type SyncReport = {
@@ -187,29 +127,29 @@ function configuredBudget(env: Env): number {
   return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : RUN_BUDGET
 }
 
+type SyncState = { cursor?: string | null; since?: string | null; used?: number }
+type SyncWriteResult = { upserted?: number; expiredRemoved?: number }
+
 export async function runSync(env: Env, maxRecords?: number): Promise<SyncReport> {
   const report: SyncReport = { records: 0, inserted: 0, updated: 0, expiredRemoved: 0, stoppedReason: 'caught-up' }
   const fetchedAt = new Date().toISOString()
   const month = fetchedAt.slice(0, 7)
+  const owner = crypto.randomUUID()
 
-  return withClient(env, async (client) => {
-    await client.query('SELECT 1')
+  const acquired = await rpc<boolean>(
+    env,
+    'jobora_api_sync_lock',
+    { p_owner: owner, p_ttl_seconds: SYNC_LOCK_TTL_SECONDS },
+    { retries: 0 },
+  )
+  if (acquired !== true) {
+    report.stoppedReason = 'already-running'
+    return report
+  }
 
-    // Manual and scheduled runs can overlap; one session-level lock keeps two
-    // cursors from advancing the same changes feed and double-charging quota.
-    const lockRes = await client.query<{ locked: boolean }>(
-      "SELECT pg_try_advisory_lock(hashtext('jobora-worker-sync')) AS locked",
-    )
-    if (!lockRes.rows[0]?.locked) {
-      report.stoppedReason = 'already-running'
-      return report
-    }
-
-    const usedRes = await client.query<{ records: number }>(
-      'SELECT COALESCE((SELECT records FROM jobora.quota_ledger WHERE month = $1), 0)::int AS records',
-      [month],
-    )
-    const used = Number(usedRes.rows[0]?.records ?? 0)
+  try {
+    const state = await rpc<SyncState>(env, 'jobora_api_sync_read', { p_month: month })
+    const used = Number(state?.used ?? 0)
     const remaining = Math.max(0, MONTHLY_LIMIT - used)
     const requestedBudget = typeof maxRecords === 'number' && maxRecords > 0 ? maxRecords : configuredBudget(env)
     let budget = Math.min(requestedBudget, remaining)
@@ -218,8 +158,8 @@ export async function runSync(env: Env, maxRecords?: number): Promise<SyncReport
       return report
     }
 
-    let cursor = await getState(client, 'changes.cursor')
-    let since = await getState(client, 'changes.since')
+    let cursor = typeof state?.cursor === 'string' ? state.cursor : null
+    let since = typeof state?.since === 'string' ? state.since : null
     if (!since) since = new Date(Date.now() - 7 * 86_400_000).toISOString()
 
     let caughtUp = false
@@ -247,39 +187,35 @@ export async function runSync(env: Env, maxRecords?: number): Promise<SyncReport
         }
       }
 
-      await upsertJobs(client, updatedRows)
-      // We cannot cheaply distinguish inserted vs updated without a pre-check;
-      // count all writes as updated for reporting simplicity.
-      report.updated += updatedRows.length
-      await deleteExpired(client, expiredIds, fetchedAt)
-      report.expiredRemoved += expiredIds.length
+      // One transaction per page: rows, tombstones, cursors and quota together.
+      await rpc<SyncWriteResult>(
+        env,
+        'jobora_api_sync_write',
+        {
+          p_rows: updatedRows.map(toPayload),
+          p_expired_ids: expiredIds.length > 0 ? expiredIds : null,
+          p_expired_at: fetchedAt,
+          p_cursor: page.data.resume_cursor ?? null,
+          p_since: page.data.snapshot_watermark ?? null,
+          p_month: month,
+          p_charge: events.length,
+          // The API's own figure is applied with GREATEST, so it can only raise
+          // the ledger, never lower it.
+          p_api_used: page.windowHeader === 'month' ? page.usedHeader : null,
+        },
+        { retries: 0 },
+      )
 
+      // Inserted vs updated is not distinguishable without a pre-check; every
+      // write counts as updated, as before.
+      report.updated += updatedRows.length
+      report.expiredRemoved += expiredIds.length
       report.records += events.length
 
-      if (page.data.resume_cursor) {
-        cursor = page.data.resume_cursor
-        await setState(client, 'changes.cursor', cursor)
-      }
-      if (page.data.snapshot_watermark) {
-        since = page.data.snapshot_watermark
-        await setState(client, 'changes.since', since)
-      }
+      if (page.data.resume_cursor) cursor = page.data.resume_cursor
+      if (page.data.snapshot_watermark) since = page.data.snapshot_watermark
 
-      // Quota accounting.
-      await client.query(
-        `INSERT INTO jobora.quota_ledger (month, records, updated_at) VALUES ($1, $2, now())
-         ON CONFLICT (month) DO UPDATE SET records = jobora.quota_ledger.records + excluded.records, updated_at = excluded.updated_at`,
-        [month, events.length],
-      )
-      if (page.windowHeader === 'month' && page.usedHeader !== null) {
-        await client.query(
-          `INSERT INTO jobora.quota_ledger (month, records, updated_at) VALUES ($1, $2, now())
-           ON CONFLICT (month) DO UPDATE SET records = GREATEST(jobora.quota_ledger.records, excluded.records), updated_at = excluded.updated_at`,
-          [month, page.usedHeader],
-        )
-      }
-      // The API's own remaining figure can only lower this run's budget, never
-      // raise it. That covers keys shared with other tools.
+      // The API's own remaining figure can only lower this run's budget.
       if (page.windowHeader === 'month' && page.remainingHeader !== null) {
         budget = Math.min(budget, report.records + Math.max(0, page.remainingHeader))
       }
@@ -296,9 +232,13 @@ export async function runSync(env: Env, maxRecords?: number): Promise<SyncReport
 
     // Safety net for rows explicitly marked expired. Never remove jobs merely
     // because their currentness is uncertain.
-    await client.query('DELETE FROM jobora.jobs WHERE expired_at IS NOT NULL')
+    await rpc<number>(env, 'jobora_api_purge_expired', {}, { retries: 0 })
 
     if (caughtUp) report.stoppedReason = 'caught-up'
     return report
-  })
+  } finally {
+    await rpc(env, 'jobora_api_sync_unlock', { p_owner: owner }, { retries: 0 }).catch((error) => {
+      console.error('[jobora-sync] could not release the sync lock', error instanceof Error ? error.message : 'unknown error')
+    })
+  }
 }

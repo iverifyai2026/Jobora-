@@ -7,6 +7,9 @@
   "triggers": {
     "crons": ["0 */6 * * *"]
   },
+  // Database access is HTTPS PostgREST only (supabase/rpc.sql). There is no
+  // Hyperdrive binding, no connection string and no other binding to add: the
+  // Worker reads SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY from its secrets.
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",

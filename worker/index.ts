@@ -1,6 +1,7 @@
 /// <reference types="@cloudflare/workers-types" />
-import type { Env } from './db'
+import type { Env } from './supabase'
 import { handleJobs } from './jobsApi'
+import { rpc } from './supabase'
 import { runSync } from './sync'
 
 export { Env }
@@ -11,17 +12,22 @@ export default {
 
     if (url.pathname === '/api/health' || url.pathname === '/health') {
       try {
-        const { withClient } = await import('./db')
-        const { rows } = await withClient(env, async (client) => client.query('SELECT COUNT(*)::int AS c FROM jobora.jobs'))
-        return Response.json({ ok: true, jobs: rows[0]?.c ?? 0 })
+        const health = await rpc<{ ok?: boolean; jobs?: number }>(env, 'jobora_api_health')
+        return Response.json({ ok: true, jobs: Number(health?.jobs ?? 0) })
       } catch (error) {
-        console.error('[jobora-health] database check failed', error)
+        console.error('[jobora-health] database check failed', error instanceof Error ? error.message : 'unknown error')
         return Response.json({ ok: false, error: 'database unavailable' }, { status: 500 })
       }
     }
 
     if (url.pathname === '/api/jobs' || url.pathname === '/jobs') {
-      const result = await handleJobs(request, env)
+      let result
+      try {
+        result = await handleJobs(request, env)
+      } catch (error) {
+        console.error('[jobora-jobs] query failed', error instanceof Error ? error.message : 'unknown error')
+        return Response.json({ error: 'database unavailable' }, { status: 500 })
+      }
       return new Response(JSON.stringify(result.body), {
         status: result.status,
         headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
@@ -49,7 +55,7 @@ export default {
         const report = await runSync(env, maxRecords)
         return Response.json(report)
       } catch (error) {
-        console.error('[jobora-sync] manual sync failed', error)
+        console.error('[jobora-sync] manual sync failed', error instanceof Error ? error.message : 'unknown error')
         return Response.json({ error: 'sync failed' }, { status: 500 })
       }
     }
@@ -63,7 +69,7 @@ export default {
       runSync(env).then((report) => {
         console.log('[jobora-sync]', JSON.stringify(report))
       }).catch((error) => {
-        console.error('[jobora-sync] failed', error)
+        console.error('[jobora-sync] failed', error instanceof Error ? error.message : 'unknown error')
       }),
     )
   },
