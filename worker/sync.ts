@@ -17,6 +17,7 @@ function sleep(ms: number): Promise<void> {
 type FetchResult = {
   data: JobsChangesResponse
   usedHeader: number | null
+  remainingHeader: number | null
   windowHeader: string
 }
 
@@ -46,11 +47,14 @@ async function fetchChanges(env: Env, after: string | null, since: string, limit
 
     const usedRaw = response.headers.get('X-Data-Records-Used')
     const usedHeader = usedRaw !== null && Number.isFinite(Number(usedRaw)) ? Number(usedRaw) : null
+    const remainingRaw = response.headers.get('X-Data-Records-Remaining')
+    const remainingHeader =
+      remainingRaw !== null && Number.isFinite(Number(remainingRaw)) ? Number(remainingRaw) : null
     const windowHeader = (response.headers.get('X-Data-Records-Window') ?? '').toLowerCase()
 
     if (response.ok) {
       const data = (await response.json()) as JobsChangesResponse
-      return { data, usedHeader, windowHeader }
+      return { data, usedHeader, remainingHeader, windowHeader }
     }
 
     if (response.status === 429 || response.status === 503 || response.status === 504) {
@@ -152,6 +156,7 @@ async function upsertJobs(client: any, rows: JobRow[]): Promise<void> {
        currentness = EXCLUDED.currentness,
        stale = EXCLUDED.stale,
        posted_at = EXCLUDED.posted_at,
+       first_seen_at = COALESCE(jobora.jobs.first_seen_at, EXCLUDED.first_seen_at),
        updated_at = EXCLUDED.updated_at,
        fetched_at = EXCLUDED.fetched_at`,
     [payload],
@@ -177,6 +182,11 @@ export type SyncReport = {
   stoppedReason: string
 }
 
+function configuredBudget(env: Env): number {
+  const parsed = Number(env.JOBORA_SYNC_MAX_RECORDS)
+  return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : RUN_BUDGET
+}
+
 export async function runSync(env: Env, maxRecords?: number): Promise<SyncReport> {
   const report: SyncReport = { records: 0, inserted: 0, updated: 0, expiredRemoved: 0, stoppedReason: 'caught-up' }
   const fetchedAt = new Date().toISOString()
@@ -185,14 +195,24 @@ export async function runSync(env: Env, maxRecords?: number): Promise<SyncReport
   return withClient(env, async (client) => {
     await client.query('SELECT 1')
 
+    // Manual and scheduled runs can overlap; one session-level lock keeps two
+    // cursors from advancing the same changes feed and double-charging quota.
+    const lockRes = await client.query<{ locked: boolean }>(
+      "SELECT pg_try_advisory_lock(hashtext('jobora-worker-sync')) AS locked",
+    )
+    if (!lockRes.rows[0]?.locked) {
+      report.stoppedReason = 'already-running'
+      return report
+    }
+
     const usedRes = await client.query<{ records: number }>(
       'SELECT COALESCE((SELECT records FROM jobora.quota_ledger WHERE month = $1), 0)::int AS records',
       [month],
     )
     const used = Number(usedRes.rows[0]?.records ?? 0)
     const remaining = Math.max(0, MONTHLY_LIMIT - used)
-    const requestedBudget = typeof maxRecords === 'number' && maxRecords > 0 ? maxRecords : RUN_BUDGET
-    const budget = Math.min(requestedBudget, remaining)
+    const requestedBudget = typeof maxRecords === 'number' && maxRecords > 0 ? maxRecords : configuredBudget(env)
+    let budget = Math.min(requestedBudget, remaining)
     if (budget <= 0) {
       report.stoppedReason = 'monthly-budget-spent'
       return report
@@ -204,10 +224,15 @@ export async function runSync(env: Env, maxRecords?: number): Promise<SyncReport
 
     let caughtUp = false
     while (report.records < budget) {
-      const page = await fetchChanges(env, cursor, since, PAGE_SIZE)
+      const pageLimit = Math.min(PAGE_SIZE, budget - report.records)
+      if (pageLimit <= 0) break
+      const page = await fetchChanges(env, cursor, since, pageLimit)
       const events = page.data.data ?? []
+      if (events.length === 0) {
+        report.stoppedReason = 'empty-page'
+        break
+      }
 
-      const newIds: string[] = []
       const updatedRows: JobRow[] = []
       const expiredIds: string[] = []
       for (const event of events) {
@@ -219,7 +244,6 @@ export async function runSync(env: Env, maxRecords?: number): Promise<SyncReport
           const row = normalizeJob(event.job as HeadcountJob, fetchedAt)
           if (!row) continue
           updatedRows.push(row)
-          if (event.type === 'created') newIds.push(event.job_id)
         }
       }
 
@@ -254,6 +278,11 @@ export async function runSync(env: Env, maxRecords?: number): Promise<SyncReport
           [month, page.usedHeader],
         )
       }
+      // The API's own remaining figure can only lower this run's budget, never
+      // raise it. That covers keys shared with other tools.
+      if (page.windowHeader === 'month' && page.remainingHeader !== null) {
+        budget = Math.min(budget, report.records + Math.max(0, page.remainingHeader))
+      }
 
       if (!page.data.has_more) {
         caughtUp = true
@@ -265,8 +294,9 @@ export async function runSync(env: Env, maxRecords?: number): Promise<SyncReport
       }
     }
 
-    // Safety net.
-    await client.query("DELETE FROM jobora.jobs WHERE expired_at IS NOT NULL OR currentness <> 'current'")
+    // Safety net for rows explicitly marked expired. Never remove jobs merely
+    // because their currentness is uncertain.
+    await client.query('DELETE FROM jobora.jobs WHERE expired_at IS NOT NULL')
 
     if (caughtUp) report.stoppedReason = 'caught-up'
     return report
