@@ -60,6 +60,13 @@ export default {
       }
     }
 
+    // No known API route matched. Answer as JSON so a typo or a trailing slash
+    // under /api/ can never fall through to the SPA fallback and hand the
+    // frontend index.html with a 200 status.
+    if (url.pathname === '/api' || url.pathname.startsWith('/api/')) {
+      return Response.json({ error: 'not found' }, { status: 404 })
+    }
+
     // Everything else is a static asset (SPA fallback handled by assets config).
     return env.ASSETS.fetch(request)
   },
