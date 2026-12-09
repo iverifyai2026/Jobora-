@@ -42,6 +42,14 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
+/** Monday 00:00 UTC of the week that holds `date`, in epoch ms. */
+function isoWeekStart(date: Date): number {
+  const day = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()))
+  const weekday = day.getUTCDay() || 7
+  day.setUTCDate(day.getUTCDate() - (weekday - 1))
+  return day.getTime()
+}
+
 /** ISO week key, e.g. 2026-W50. Used as the weekly ledger row. */
 export function isoWeekKey(date: Date): string {
   const day = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()))
@@ -214,7 +222,14 @@ export async function runSync(env: Env, maxRecords?: number): Promise<SyncReport
     const weeklyRemaining = Math.max(0, weeklyLimit - usedWeek)
     const requestedBudget =
       typeof maxRecords === 'number' && maxRecords > 0 ? maxRecords : configuredBudget(env)
-    let budget = Math.min(requestedBudget, monthlyRemaining, weeklyRemaining)
+
+    // Pace the week instead of spending all 20,000 in the first run. The target
+    // rises with time since Monday, plus one run of headroom, so a run that was
+    // skipped can be caught up later.
+    const elapsed = now.getTime() - isoWeekStart(now) + 6 * 3_600_000
+    const pacedTarget = Math.ceil(weeklyLimit * Math.min(1, elapsed / (7 * 86_400_000)))
+    const pacedRemaining = Math.max(0, pacedTarget - usedWeek)
+    let budget = Math.min(requestedBudget, monthlyRemaining, weeklyRemaining, pacedRemaining)
 
     if (weeklyRemaining <= 0) {
       report.stoppedReason = 'weekly-budget-spent'
@@ -225,7 +240,7 @@ export async function runSync(env: Env, maxRecords?: number): Promise<SyncReport
       return report
     }
     if (budget <= 0) {
-      report.stoppedReason = 'weekly-budget-reached'
+      report.stoppedReason = 'weekly-pace-reached'
       return report
     }
 
@@ -316,7 +331,7 @@ export async function runSync(env: Env, maxRecords?: number): Promise<SyncReport
         break
       }
       if (report.records >= budget) {
-        report.stoppedReason = 'weekly-budget-reached'
+        report.stoppedReason = 'weekly-pace-reached'
         break
       }
     }
