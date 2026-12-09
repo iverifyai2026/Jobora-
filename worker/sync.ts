@@ -7,10 +7,21 @@ import type { JobRow } from '../ingest/store'
 /**
  * Headcount Labs -> Supabase sync, run from the Worker.
  *
- * The provider calls and the budget rules are unchanged. What changed is how a
- * page is persisted: one `jobora_api_sync_write` RPC applies the upserts,
- * tombstones/deletes, cursors and quota accounting in a single transaction, so a
- * page either lands completely or not at all.
+ * Collection policy
+ *   - Headcount Labs allows 100,000 records per month. This plan spends at most
+ *     20,000 per ISO week (about 87,000 per month), which leaves room for a
+ *     late or repeated run without ever hitting the monthly cap.
+ *   - The changes feed is read from a stored cursor, so a page is never
+ *     requested twice. A job whose `job_updated_at` is already stored is not
+ *     written again.
+ *   - Expired jobs are deleted, and their id is tombstoned so a later page can
+ *     never write them back. The purge also removes rows the provider marks as
+ *     not current.
+ *
+ * The provider calls and the budget rules are otherwise unchanged. What changed
+ * is how a page is persisted: one `jobora_api_sync_write` RPC applies the
+ * upserts, tombstones/deletes, cursors and quota accounting in a single
+ * transaction, so a page either lands completely or not at all.
  *
  * Overlap protection cannot use a session advisory lock any more (every
  * PostgREST call is its own connection), so a short-lived row in
@@ -19,14 +30,27 @@ import type { JobRow } from '../ingest/store'
  */
 
 const BASE_URL = 'https://api.headcountlabs.com'
+/** The plan's allowance. */
 const MONTHLY_LIMIT = 100_000
-const RUN_BUDGET = 20_000
+/** The collection policy: at most 20,000 records each ISO week. */
+const WEEKLY_LIMIT = 20_000
 const PAGE_SIZE = 1_000
 const MIN_INTERVAL_MS = 1_100
 const SYNC_LOCK_TTL_SECONDS = 600
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+/** ISO week key, e.g. 2026-W50. Used as the weekly ledger row. */
+export function isoWeekKey(date: Date): string {
+  const day = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()))
+  // ISO weeks start on Monday; shift to the Thursday of this week.
+  const weekday = day.getUTCDay() || 7
+  day.setUTCDate(day.getUTCDate() + 4 - weekday)
+  const yearStart = Date.UTC(day.getUTCFullYear(), 0, 1)
+  const week = Math.ceil(((day.getTime() - yearStart) / 86_400_000 + 1) / 7)
+  return `${day.getUTCFullYear()}-W${String(week).padStart(2, '0')}`
 }
 
 type FetchResult = {
@@ -118,22 +142,52 @@ export type SyncReport = {
   records: number
   inserted: number
   updated: number
+  unchanged: number
   expiredRemoved: number
+  week: string
+  weekUsed: number
+  weeklyLimit: number
   stoppedReason: string
+}
+
+function configuredWeeklyBudget(env: Env): number {
+  const parsed = Number(env.JOBORA_SYNC_WEEKLY_RECORDS)
+  return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : WEEKLY_LIMIT
 }
 
 function configuredBudget(env: Env): number {
   const parsed = Number(env.JOBORA_SYNC_MAX_RECORDS)
-  return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : RUN_BUDGET
+  return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : WEEKLY_LIMIT
 }
 
-type SyncState = { cursor?: string | null; since?: string | null; used?: number }
+type SyncState = { cursor?: string | null; since?: string | null; used?: number; weekUsed?: number }
 type SyncWriteResult = { upserted?: number; expiredRemoved?: number }
 
+/** Epoch ms for an ISO string or a Postgres timestamp text; null if unusable. */
+function moment(value: string | null | undefined): number | null {
+  if (!value) return null
+  const parsed = Date.parse(value)
+  return Number.isNaN(parsed) ? null : parsed
+}
+
 export async function runSync(env: Env, maxRecords?: number): Promise<SyncReport> {
-  const report: SyncReport = { records: 0, inserted: 0, updated: 0, expiredRemoved: 0, stoppedReason: 'caught-up' }
-  const fetchedAt = new Date().toISOString()
+  const now = new Date()
+  const fetchedAt = now.toISOString()
   const month = fetchedAt.slice(0, 7)
+  const week = isoWeekKey(now)
+  const weeklyLimit = configuredWeeklyBudget(env)
+
+  const report: SyncReport = {
+    records: 0,
+    inserted: 0,
+    updated: 0,
+    unchanged: 0,
+    expiredRemoved: 0,
+    week,
+    weekUsed: 0,
+    weeklyLimit,
+    stoppedReason: 'caught-up',
+  }
   const owner = crypto.randomUUID()
 
   const acquired = await rpc<boolean>(
@@ -148,19 +202,36 @@ export async function runSync(env: Env, maxRecords?: number): Promise<SyncReport
   }
 
   try {
-    const state = await rpc<SyncState>(env, 'jobora_api_sync_read', { p_month: month })
-    const used = Number(state?.used ?? 0)
-    const remaining = Math.max(0, MONTHLY_LIMIT - used)
-    const requestedBudget = typeof maxRecords === 'number' && maxRecords > 0 ? maxRecords : configuredBudget(env)
-    let budget = Math.min(requestedBudget, remaining)
-    if (budget <= 0) {
+    // Expired rows are removed on every run, whatever the budget says.
+    report.expiredRemoved += Number((await rpc<number>(env, 'jobora_api_purge_expired', {}, { retries: 0 })) ?? 0)
+
+    const state = await rpc<SyncState>(env, 'jobora_api_sync_read', { p_month: month, p_week: week })
+    const usedMonth = Number(state?.used ?? 0)
+    const usedWeek = Number(state?.weekUsed ?? 0)
+    report.weekUsed = usedWeek
+
+    const monthlyRemaining = Math.max(0, MONTHLY_LIMIT - usedMonth)
+    const weeklyRemaining = Math.max(0, weeklyLimit - usedWeek)
+    const requestedBudget =
+      typeof maxRecords === 'number' && maxRecords > 0 ? maxRecords : configuredBudget(env)
+    let budget = Math.min(requestedBudget, monthlyRemaining, weeklyRemaining)
+
+    if (weeklyRemaining <= 0) {
+      report.stoppedReason = 'weekly-budget-spent'
+      return report
+    }
+    if (monthlyRemaining <= 0) {
       report.stoppedReason = 'monthly-budget-spent'
+      return report
+    }
+    if (budget <= 0) {
+      report.stoppedReason = 'weekly-budget-reached'
       return report
     }
 
     let cursor = typeof state?.cursor === 'string' ? state.cursor : null
     let since = typeof state?.since === 'string' ? state.since : null
-    if (!since) since = new Date(Date.now() - 7 * 86_400_000).toISOString()
+    if (!since) since = new Date(now.getTime() - 7 * 86_400_000).toISOString()
 
     let caughtUp = false
     while (report.records < budget) {
@@ -173,7 +244,9 @@ export async function runSync(env: Env, maxRecords?: number): Promise<SyncReport
         break
       }
 
-      const updatedRows: JobRow[] = []
+      // One entry per job id: the last event for an id wins, so a job that
+      // appears twice in a page is written once.
+      const candidates = new Map<string, JobRow>()
       const expiredIds: string[] = []
       for (const event of events) {
         if (event.type === 'expired') {
@@ -183,7 +256,22 @@ export async function runSync(env: Env, maxRecords?: number): Promise<SyncReport
         if ((event.type === 'created' || event.type === 'updated') && event.job) {
           const row = normalizeJob(event.job as HeadcountJob, fetchedAt)
           if (!row) continue
-          updatedRows.push(row)
+          candidates.set(row.jobId, row)
+        }
+      }
+
+      // A job already stored at the same job_updated_at is not collected again.
+      let rows: JobRow[] = []
+      if (candidates.size > 0) {
+        const ids = [...candidates.keys()]
+        const seen = await rpc<Record<string, string>>(env, 'jobora_api_seen', { p_ids: ids })
+        for (const row of candidates.values()) {
+          const stored = seen?.[row.jobId]
+          if (stored !== undefined && moment(stored) !== null && moment(stored) === moment(row.updatedAt)) {
+            report.unchanged += 1
+            continue
+          }
+          rows.push(row)
         }
       }
 
@@ -192,7 +280,7 @@ export async function runSync(env: Env, maxRecords?: number): Promise<SyncReport
         env,
         'jobora_api_sync_write',
         {
-          p_rows: updatedRows.map(toPayload),
+          p_rows: rows.map(toPayload),
           p_expired_ids: expiredIds.length > 0 ? expiredIds : null,
           p_expired_at: fetchedAt,
           p_cursor: page.data.resume_cursor ?? null,
@@ -202,15 +290,18 @@ export async function runSync(env: Env, maxRecords?: number): Promise<SyncReport
           // The API's own figure is applied with GREATEST, so it can only raise
           // the ledger, never lower it.
           p_api_used: page.windowHeader === 'month' ? page.usedHeader : null,
+          p_week: week,
+          p_week_charge: events.length,
         },
         { retries: 0 },
       )
 
       // Inserted vs updated is not distinguishable without a pre-check; every
-      // write counts as updated, as before.
-      report.updated += updatedRows.length
+      // stored row counts as updated, as before.
+      report.updated += rows.length
       report.expiredRemoved += expiredIds.length
       report.records += events.length
+      report.weekUsed += events.length
 
       if (page.data.resume_cursor) cursor = page.data.resume_cursor
       if (page.data.snapshot_watermark) since = page.data.snapshot_watermark
@@ -229,10 +320,6 @@ export async function runSync(env: Env, maxRecords?: number): Promise<SyncReport
         break
       }
     }
-
-    // Safety net for rows explicitly marked expired. Never remove jobs merely
-    // because their currentness is uncertain.
-    await rpc<number>(env, 'jobora_api_purge_expired', {}, { retries: 0 })
 
     if (caughtUp) report.stoppedReason = 'caught-up'
     return report

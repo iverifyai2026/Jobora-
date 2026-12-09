@@ -311,7 +311,8 @@ export default function MapView({ jobs, selectedJobId, onSelectJob, onViewportCh
       attributionControl: false,
       dragRotate: true,
       renderWorldCopies: true,
-      fadeDuration: 200,
+      // Tiles and markers appear as soon as they arrive; a fade only delays them.
+      fadeDuration: 0,
     })
     mapRef.current = map
 

@@ -12,6 +12,10 @@
 --
 -- Apply with the Supabase SQL editor (or the dashboard's SQL tool) once per
 -- project. Re-running is safe: every statement is CREATE OR REPLACE.
+--
+-- Then apply supabase/optimize.sql. It adds the stored label columns that make
+-- /api/jobs fast, gives the sync functions their weekly argument, and adds the
+-- `jobora_api_seen` helper the Worker uses to skip jobs it already has.
 
 -- ---------------------------------------------------------------------------
 -- Reads

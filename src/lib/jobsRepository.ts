@@ -155,28 +155,74 @@ type ApiResponse = {
 }
 
 /**
- * Backend-backed repository. The Jobora API is expected to filter by bounding
- * box in the database (PostGIS `ST_Intersects` or a btree on lat/lng) and to
- * return only the rows inside the viewport.
+ * How many rows to ask for. A world view needs fewer dots than a street view,
+ * and a smaller answer arrives sooner and clusters faster.
+ */
+function limitForZoom(zoom: number): number {
+  if (zoom < 3) return 1_200
+  if (zoom < 6) return 1_800
+  return MAX_JOBS_PER_RESPONSE
+}
+
+/**
+ * Round the viewport to a coarse grid so a small pan or zoom reuses the same
+ * request, the same browser cache entry and the same edge cache entry. The box
+ * only ever grows, so no job inside the frame is dropped.
+ */
+function snapBounds(bounds: Bounds, zoom: number): Bounds {
+  const step = zoom < 4 ? 4 : zoom < 7 ? 1 : 0.25
+  const clampLat = (value: number) => Math.max(-90, Math.min(90, value))
+  const clampLng = (value: number) => Math.max(-180, Math.min(180, value))
+  const down = (value: number) => Math.floor(value / step) * step
+  const up = (value: number) => Math.ceil(value / step) * step
+  const west = clampLng(bounds.west)
+  const east = clampLng(bounds.east)
+  const south = clampLat(bounds.south)
+  const north = clampLat(bounds.north)
+  return {
+    west: down(west),
+    south: down(south),
+    east: up(east >= 180 ? 180 : east),
+    north: up(north >= 90 ? 90 : north),
+  }
+}
+
+const PAGE_CACHE_ENTRIES = 60
+
+/**
+ * Backend-backed repository. The Jobora API filters by bounding box in the
+ * database and returns only the rows inside the viewport.
+ *
+ * Answers are kept in a small LRU: panning back to a place you just looked at
+ * is instant, and no request leaves the tab.
  */
 export function createHttpJobRepository(baseUrl: string): JobRepository {
   const root = baseUrl.replace(/\/$/, '')
+  const cache = new Map<string, JobPage>()
 
   return {
     source: 'database',
     async query(viewport, filters, signal) {
-      const { bounds } = viewport
+      const box = snapBounds(viewport.bounds, viewport.zoom)
       const params = new URLSearchParams({
-        bbox: [bounds.west, bounds.south, bounds.east, bounds.north].map((n) => n.toFixed(4)).join(','),
+        bbox: [box.west, box.south, box.east, box.north].map((n) => n.toFixed(2)).join(','),
         zoom: String(Math.round(viewport.zoom)),
-        limit: String(MAX_JOBS_PER_RESPONSE),
+        limit: String(limitForZoom(viewport.zoom)),
       })
       for (const [key, value] of Object.entries(filters)) {
         if (typeof value === 'string' && value.trim()) params.set(key, value.trim())
         else if (value === true) params.set(key, 'true')
       }
 
-      const response = await fetch(`${root}/jobs?${params.toString()}`, {
+      const query = params.toString()
+      const cached = cache.get(query)
+      if (cached) {
+        cache.delete(query)
+        cache.set(query, cached)
+        return { ...cached, fromCache: true }
+      }
+
+      const response = await fetch(`${root}/jobs?${query}`, {
         signal,
         headers: { accept: 'application/json' },
       })
@@ -184,13 +230,19 @@ export function createHttpJobRepository(baseUrl: string): JobRepository {
 
       const data = (await response.json()) as ApiResponse
       const jobs = Array.isArray(data.jobs) ? data.jobs : []
-      return {
+      const page: JobPage = {
         jobs: jobs.filter((job) => job.lat !== null && job.lng !== null),
         total: data.total ?? jobs.length,
         unresolvedCount: data.unresolvedCount ?? jobs.filter((job) => job.lat === null).length,
         source: 'database',
         fromCache: false,
       }
+      cache.set(query, page)
+      if (cache.size > PAGE_CACHE_ENTRIES) {
+        const oldest = cache.keys().next().value
+        if (oldest !== undefined) cache.delete(oldest)
+      }
+      return page
     },
   }
 }

@@ -7,7 +7,7 @@ import { runSync } from './sync'
 export { Env }
 
 export default {
-  async fetch(request: Request, env: Env, _ctx: ExecutionContext): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url)
 
     if (url.pathname === '/api/health' || url.pathname === '/health') {
@@ -45,6 +45,20 @@ export default {
     }
 
     if (url.pathname === '/api/jobs' || url.pathname === '/jobs') {
+      // The database changes at most every few hours (the sync runs on a cron),
+      // so a short edge cache turns a repeat pan into an instant answer. The
+      // key is the whole query string, so a different box or filter is its own
+      // entry. Only GET is cacheable; anything else falls through.
+      // `default` is the Workers cache namespace; the installed type package
+      // does not declare it, so it is read through a narrow cast.
+      const edgeCache = (caches as unknown as { default: Cache }).default
+      const cacheable = request.method === 'GET' && Boolean(edgeCache)
+      const cacheKey = new Request(url.toString(), { method: 'GET' })
+      if (cacheable) {
+        const hit = await edgeCache.match(cacheKey).catch(() => undefined)
+        if (hit) return hit
+      }
+
       let result
       try {
         result = await handleJobs(request, env)
@@ -52,10 +66,18 @@ export default {
         console.error('[jobora-jobs] query failed', error instanceof Error ? error.message : 'unknown error')
         return Response.json({ error: 'database unavailable' }, { status: 500 })
       }
-      return new Response(JSON.stringify(result.body), {
-        status: result.status,
-        headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
-      })
+
+      const headers: Record<string, string> = {
+        'content-type': 'application/json; charset=utf-8',
+        'cache-control': result.status === 200 && cacheable
+          ? 'public, max-age=60, s-maxage=300, stale-while-revalidate=600'
+          : 'no-store',
+      }
+      const response = new Response(JSON.stringify(result.body), { status: result.status, headers })
+      if (result.status === 200 && cacheable) {
+        ctx.waitUntil(edgeCache.put(cacheKey, response.clone()).catch(() => undefined))
+      }
+      return response
     }
 
     if (url.pathname === '/api/sync') {
@@ -96,6 +118,8 @@ export default {
   },
 
   async scheduled(_event: ScheduledEvent, env: Env, ctx: ExecutionContext): Promise<void> {
+    // A cron run still obeys the weekly 20,000-record policy; when the week's
+    // budget is spent the run stops at once and records why.
     ctx.waitUntil(
       runSync(env).then((report) => {
         console.log('[jobora-sync]', JSON.stringify(report))

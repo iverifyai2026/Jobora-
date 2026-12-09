@@ -13,6 +13,10 @@
       name="description"
       content="Jobora is a global interactive map of open roles. Browse hiring companies city by city, filter by role, work type and industry."
     />
+    <!-- Open the map tile connection while the JavaScript is still parsing, so
+         the first tiles do not wait for DNS and TLS. -->
+    <link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin />
+    <link rel="dns-prefetch" href="https://tiles.openfreemap.org" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link

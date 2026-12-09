@@ -21,6 +21,8 @@ export type Env = {
   HEADCOUNTLABS_API_KEY: string
   JOBORA_SYNC_SECRET?: string
   JOBORA_SYNC_MAX_RECORDS?: string
+  /** Optional override for the weekly record policy (default 20,000). */
+  JOBORA_SYNC_WEEKLY_RECORDS?: string
   ASSETS: Fetcher
 }
 
