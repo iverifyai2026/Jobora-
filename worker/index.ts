@@ -1,7 +1,7 @@
 /// <reference types="@cloudflare/workers-types" />
 import type { Env } from './supabase'
 import { handleJobs } from './jobsApi'
-import { rpc } from './supabase'
+import { describeClientFailure, inspectConfig, rpc } from './supabase'
 import { runSync } from './sync'
 
 export { Env }
@@ -11,12 +11,36 @@ export default {
     const url = new URL(request.url)
 
     if (url.pathname === '/api/health' || url.pathname === '/health') {
+      // Report which configuration value is missing or wrong, so a failure can be
+      // diagnosed from the response alone. The check describes values; it never
+      // returns them, and it makes no network call.
+      const configuration = inspectConfig(env)
+      const noStore = { 'cache-control': 'no-store' }
+
+      if (!configuration.ok) {
+        console.error(
+          '[jobora-health] configuration problem',
+          configuration.problems.map((p) => `${p.variable}: ${p.issue}`).join('; '),
+        )
+        return Response.json(
+          { ok: false, error: 'database unavailable', cause: 'configuration', configuration },
+          { status: 500, headers: noStore },
+        )
+      }
+
       try {
         const health = await rpc<{ ok?: boolean; jobs?: number }>(env, 'jobora_api_health')
-        return Response.json({ ok: true, jobs: Number(health?.jobs ?? 0) })
+        return Response.json(
+          { ok: true, jobs: Number(health?.jobs ?? 0), configuration },
+          { headers: noStore },
+        )
       } catch (error) {
-        console.error('[jobora-health] database check failed', error instanceof Error ? error.message : 'unknown error')
-        return Response.json({ ok: false, error: 'database unavailable' }, { status: 500 })
+        const reason = describeClientFailure(error)
+        console.error('[jobora-health] database check failed', reason)
+        return Response.json(
+          { ok: false, error: 'database unavailable', cause: 'supabase', reason, configuration },
+          { status: 500, headers: noStore },
+        )
       }
     }
 
