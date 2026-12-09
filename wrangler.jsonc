@@ -7,6 +7,11 @@
   "triggers": {
     "crons": ["0 */6 * * *"]
   },
+  // Keep variables that are set in the Cloudflare dashboard. Without this a
+  // deploy built from a Git commit can remove them, and the Worker then runs
+  // with no configuration. Secrets are always kept; this also covers plain
+  // text variables added in the dashboard.
+  "keep_vars": true,
   // Database access is HTTPS PostgREST only (supabase/rpc.sql). There is no
   // Hyperdrive binding, no connection string and no other binding to add: the
   // Worker reads SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY from its secrets.
