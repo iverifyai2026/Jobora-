@@ -14,6 +14,9 @@ import type { Filters } from './filters'
  * one is active.
  */
 
+/** The whole sphere, used while the map is zoomed out enough to show it. */
+const WORLD: Bounds = { west: -180, south: -90, east: 180, north: 90 }
+
 export type Bounds = {
   west: number
   south: number
@@ -199,15 +202,43 @@ const PAGE_CACHE_ENTRIES = 60
 export function createHttpJobRepository(baseUrl: string): JobRepository {
   const root = baseUrl.replace(/\/$/, '')
   const cache = new Map<string, JobPage>()
+  // Two consumers can ask for the same view in the same moment (the first
+  // render and the camera's first move); they share one network request.
+  const pending = new Map<string, Promise<JobPage>>()
+
+  async function fetchPage(query: string): Promise<JobPage> {
+    const response = await fetch(`${root}/jobs?${query}`, { headers: { accept: 'application/json' } })
+    if (!response.ok) throw new Error(`Job API responded with ${response.status}`)
+
+    const data = (await response.json()) as ApiResponse
+    const jobs = Array.isArray(data.jobs) ? data.jobs : []
+    const page: JobPage = {
+      jobs: jobs.filter((job) => job.lat !== null && job.lng !== null),
+      total: data.total ?? jobs.length,
+      unresolvedCount: data.unresolvedCount ?? jobs.filter((job) => job.lat === null).length,
+      source: 'database',
+      fromCache: false,
+    }
+    cache.set(query, page)
+    if (cache.size > PAGE_CACHE_ENTRIES) {
+      const oldest = cache.keys().next().value
+      if (oldest !== undefined) cache.delete(oldest)
+    }
+    return page
+  }
 
   return {
     source: 'database',
     async query(viewport, filters, signal) {
-      const box = snapBounds(viewport.bounds, viewport.zoom)
+      // Below zoom 3 the whole globe is in frame, so one world answer serves
+      // every rotation and zoom-out: spinning the globe refetches nothing.
+      const isWorld = viewport.zoom < 3
+      const zoom = isWorld ? 2 : Math.round(viewport.zoom)
+      const box = isWorld ? WORLD : snapBounds(viewport.bounds, viewport.zoom)
       const params = new URLSearchParams({
         bbox: [box.west, box.south, box.east, box.north].map((n) => n.toFixed(2)).join(','),
-        zoom: String(Math.round(viewport.zoom)),
-        limit: String(limitForZoom(viewport.zoom)),
+        zoom: String(zoom),
+        limit: String(limitForZoom(zoom)),
       })
       for (const [key, value] of Object.entries(filters)) {
         if (typeof value === 'string' && value.trim()) params.set(key, value.trim())
@@ -222,27 +253,17 @@ export function createHttpJobRepository(baseUrl: string): JobRepository {
         return { ...cached, fromCache: true }
       }
 
-      const response = await fetch(`${root}/jobs?${query}`, {
-        signal,
-        headers: { accept: 'application/json' },
-      })
-      if (!response.ok) throw new Error(`Job API responded with ${response.status}`)
+      let request = pending.get(query)
+      if (!request) {
+        request = fetchPage(query)
+        pending.set(query, request)
+        void request.finally(() => pending.delete(query)).catch(() => {})
+      }
 
-      const data = (await response.json()) as ApiResponse
-      const jobs = Array.isArray(data.jobs) ? data.jobs : []
-      const page: JobPage = {
-        jobs: jobs.filter((job) => job.lat !== null && job.lng !== null),
-        total: data.total ?? jobs.length,
-        unresolvedCount: data.unresolvedCount ?? jobs.filter((job) => job.lat === null).length,
-        source: 'database',
-        fromCache: false,
-      }
-      cache.set(query, page)
-      if (cache.size > PAGE_CACHE_ENTRIES) {
-        const oldest = cache.keys().next().value
-        if (oldest !== undefined) cache.delete(oldest)
-      }
-      return page
+      const page = await request
+      // A shared answer can outlive the caller that gave up on it.
+      if (signal?.aborted) throw new DOMException('Aborted', 'AbortError')
+      return { ...page }
     },
   }
 }

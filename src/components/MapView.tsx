@@ -13,6 +13,8 @@ import type { ColorTheme } from '../lib/theme'
  */
 const STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty'
 const JOBS_SOURCE = 'jobs'
+/** First camera: the sphere centred on Europe, Africa and the Atlantic. */
+const GLOBE_CENTER: [number, number] = [10, 16]
 
 type Focus = { lat: number; lng: number; zoom: number; nonce: number }
 
@@ -116,6 +118,35 @@ const MAP_PALETTES: Record<ColorTheme, MapPalette> = {
     selectedStroke: '#4a8700',
     selectedOpacity: 0.16,
   },
+}
+
+/**
+ * The globe's halo. It is a thin shader pass, so it costs almost nothing, and
+ * it fades out before the camera reaches street level.
+ */
+const SKY: Record<ColorTheme, maplibregl.SkySpecification> = {
+  dark: {
+    'sky-color': '#050a08',
+    'horizon-color': '#1b4636',
+    'fog-color': '#08120f',
+    'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 1, 4, 0.85, 7, 0],
+  },
+  light: {
+    'sky-color': '#eef3ea',
+    'horizon-color': '#bcd7dc',
+    'fog-color': '#dde7db',
+    'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 1, 4, 0.85, 7, 0],
+  },
+}
+
+/**
+ * Zoom that makes the sphere fill most of the frame. MapLibre draws the globe
+ * about 170 px wide at zoom 0, so the zoom follows from the smaller side of the
+ * container and the globe fits any screen without any tiles being cut.
+ */
+function globeZoomFor(width: number, height: number): number {
+  const side = Math.min(width, height)
+  return Math.max(0, Math.log2((side * 0.94) / 170))
 }
 
 function readViewport(map: maplibregl.Map): JobViewport {
@@ -303,12 +334,14 @@ export default function MapView({ jobs, selectedJobId, onSelectJob, onViewportCh
     const map = new maplibregl.Map({
       container,
       style: STYLE_URL,
-      center: [12, 20],
-      zoom: 1,
-      minZoom: 0.6,
+      center: GLOBE_CENTER,
+      zoom: globeZoomFor(container.clientWidth, container.clientHeight),
+      minZoom: 0,
       maxZoom: 18,
-      maxPitch: 65,
+      // A globe can be tilted far enough to see the horizon.
+      maxPitch: 85,
       attributionControl: false,
+      // Drag spins the globe; right-drag or Ctrl-drag tilts and turns it.
       dragRotate: true,
       renderWorldCopies: true,
       // Tiles and markers appear as soon as they arrive; a fade only delays them.
@@ -320,6 +353,16 @@ export default function MapView({ jobs, selectedJobId, onSelectJob, onViewportCh
     map.addControl(new maplibregl.ScaleControl({ maxWidth: 96, unit: 'metric' }), 'top-right')
     map.touchZoomRotate.enableRotation()
 
+    // When the window changes size, keep the sphere in frame as long as the
+    // visitor has not zoomed in on a place.
+    let globeFit = 0
+    const onResize = () => {
+      const fit = globeZoomFor(container.clientWidth, container.clientHeight)
+      if (map.getZoom() <= globeFit + 0.01) map.jumpTo({ center: map.getCenter(), zoom: fit })
+      globeFit = fit
+    }
+    map.on('resize', onResize)
+
     let moveTimer: number | undefined
     const emitViewport = () => {
       window.clearTimeout(moveTimer)
@@ -328,16 +371,12 @@ export default function MapView({ jobs, selectedJobId, onSelectJob, onViewportCh
 
     map.on('load', () => {
       const palette = MAP_PALETTES[themeRef.current]
+      // The world as a sphere. Zooming in blends it into the flat map by itself.
+      map.setProjection({ type: 'globe' })
+      map.setSky(SKY[themeRef.current])
       addJobLayers(map, palette)
       applyJoboraTheme(map, palette)
-      // Start with the whole world in frame on any screen size.
-      map.fitBounds(
-        [
-          [-169, -56],
-          [179, 74],
-        ],
-        { padding: 8, animate: false, maxZoom: 2 },
-      )
+      globeFit = globeZoomFor(container.clientWidth, container.clientHeight)
       setReady(true)
       viewportRef.current(readViewport(map))
     })
@@ -380,6 +419,7 @@ export default function MapView({ jobs, selectedJobId, onSelectJob, onViewportCh
     })
 
     return () => {
+      map.off('resize', onResize)
       window.clearTimeout(moveTimer)
       map.remove()
       mapRef.current = null
@@ -387,11 +427,12 @@ export default function MapView({ jobs, selectedJobId, onSelectJob, onViewportCh
     }
   }, [])
 
-  // Day/night switch: repaint the basemap and job markers in place.
+  // Day/night switch: repaint the basemap, the sky and the job markers in place.
   useEffect(() => {
     const map = mapRef.current
     if (!map || !ready) return
     applyJoboraTheme(map, MAP_PALETTES[theme])
+    map.setSky(SKY[theme])
   }, [theme, ready])
 
   const collection = useMemo<FeatureCollection<Point>>(() => {
