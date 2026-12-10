@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import maplibregl from 'maplibre-gl'
 import type { FeatureCollection, Point } from 'geojson'
 import type { Job } from '../data/jobs'
+import { groupJobsByCity, jobCountLabel } from '../lib/cityCards'
+import type { CityGroup } from '../lib/cityCards'
 import type { Bounds, JobViewport } from '../lib/jobsRepository'
 import type { ColorTheme } from '../lib/theme'
 
@@ -17,6 +19,24 @@ const JOBS_SOURCE = 'jobs'
 const GLOBE_CENTER: [number, number] = [10, 16]
 
 type Focus = { lat: number; lng: number; zoom: number; nonce: number }
+
+/**
+ * Above this zoom the visitor is looking at one city, so the job dots take
+ * over and the city cards step aside.
+ */
+const CITY_CARD_MAX_ZOOM = 6.2
+
+/** Cards drawn at the same time. Enough to read the map, few enough to stay calm. */
+const MAX_VISIBLE_CARDS = 16
+
+/** One city card on the map, with the handle that moves and removes it. */
+type CityCard = {
+  marker: maplibregl.Marker
+  element: HTMLButtonElement
+  group: CityGroup
+  width: number
+  height: number
+}
 
 type Props = {
   jobs: Job[]
@@ -253,7 +273,8 @@ function addJobLayers(map: maplibregl.Map, palette: MapPalette) {
     paint: {
       'circle-radius': 13,
       'circle-color': '#c6ff3f',
-      'circle-opacity': 0.14,
+      // The city cards speak for the world view; dots fade in as the visitor zooms.
+      'circle-opacity': ['interpolate', ['linear'], ['zoom'], 4.6, 0, 5.6, 0.14],
       'circle-blur': 1,
     },
   })
@@ -266,10 +287,12 @@ function addJobLayers(map: maplibregl.Map, palette: MapPalette) {
     paint: {
       'circle-color': ['step', ['get', 'point_count'], '#c6ff3f', 12, '#a8f52a', 60, '#7fdc14'],
       'circle-radius': ['step', ['get', 'point_count'], 16, 12, 20, 60, 26],
-      'circle-opacity': 0.92,
+      // The city cards already say how busy a place is, so the cluster bubbles
+      // wait until the cards have stepped aside.
+      'circle-opacity': ['interpolate', ['linear'], ['zoom'], 5.4, 0, 6.4, 0.92],
       'circle-stroke-color': palette.clusterStroke,
       'circle-stroke-width': 6,
-      'circle-stroke-opacity': 0.25,
+      'circle-stroke-opacity': ['interpolate', ['linear'], ['zoom'], 5.4, 0, 6.4, 0.25],
     },
   })
 
@@ -286,6 +309,7 @@ function addJobLayers(map: maplibregl.Map, palette: MapPalette) {
     },
     paint: {
       'text-color': palette.clusterInk,
+      'text-opacity': ['interpolate', ['linear'], ['zoom'], 5.4, 0, 6.4, 1],
     },
   })
 
@@ -299,6 +323,7 @@ function addJobLayers(map: maplibregl.Map, palette: MapPalette) {
       'circle-color': palette.pointFill,
       'circle-stroke-color': palette.pointStroke,
       'circle-stroke-width': 2,
+      'circle-opacity': ['interpolate', ['linear'], ['zoom'], 3.6, 0, 5, 1],
     },
   })
 
@@ -321,6 +346,8 @@ export default function MapView({ jobs, selectedJobId, onSelectJob, onViewportCh
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<maplibregl.Map | null>(null)
   const [ready, setReady] = useState(false)
+  const cityCards = useRef<CityCard[]>([])
+  const layoutRef = useRef<() => void>(() => {})
 
   const selectRef = useRef(onSelectJob)
   const viewportRef = useRef(onViewportChange)
@@ -388,6 +415,19 @@ export default function MapView({ jobs, selectedJobId, onSelectJob, onViewportCh
     })
     map.on('moveend', emitViewport)
 
+    // City cards overlap when several cities sit close together; this keeps the
+    // busiest cards and hides the rest until the visitor zooms in.
+    let layoutFrame = 0
+    const scheduleLayout = () => {
+      if (layoutFrame) return
+      layoutFrame = requestAnimationFrame(() => {
+        layoutFrame = 0
+        layoutRef.current()
+      })
+    }
+    map.on('move', scheduleLayout)
+    map.on('zoom', scheduleLayout)
+
     map.on('click', 'job-clusters', (event) => {
       const feature = event.features?.[0]
       if (!feature) return
@@ -426,6 +466,9 @@ export default function MapView({ jobs, selectedJobId, onSelectJob, onViewportCh
 
     return () => {
       map.off('resize', onResize)
+      map.off('move', scheduleLayout)
+      map.off('zoom', scheduleLayout)
+      cancelAnimationFrame(layoutFrame)
       window.clearTimeout(moveTimer)
       map.remove()
       mapRef.current = null
@@ -477,6 +520,136 @@ export default function MapView({ jobs, selectedJobId, onSelectJob, onViewportCh
     if (!map || !ready) return
     map.setFilter('job-selected', ['==', ['get', 'id'], selectedJobId ?? ''])
   }, [selectedJobId, ready])
+
+  const cityGroups = useMemo(() => groupJobsByCity(jobs), [jobs])
+
+  /**
+   * Keep the busiest city cards that fit: no overlap, no card cut by the edge
+   * of the map, and never more than MAX_VISIBLE_CARDS at once. The rest wait
+   * hidden and appear when the globe turns their way.
+   */
+  const layoutCards = () => {
+    const map = mapRef.current
+    if (!map || cityCards.current.length === 0) return
+    const tooClose = map.getZoom() > CITY_CARD_MAX_ZOOM
+    const canvas = map.getCanvas()
+    const viewWidth = canvas.clientWidth
+    const viewHeight = canvas.clientHeight
+    const margin = 6
+    const placed: Array<{ left: number; right: number; top: number; bottom: number }> = []
+    const byCount = [...cityCards.current].sort((a, b) => b.group.count - a.group.count)
+
+    for (const card of byCount) {
+      const point = map.project(card.marker.getLngLat())
+      const width = card.width || card.element.offsetWidth || 150
+      const height = card.height || card.element.offsetHeight || 52
+      const box = {
+        left: point.x - width / 2,
+        right: point.x + width / 2,
+        top: point.y - height / 2,
+        bottom: point.y + height / 2,
+      }
+      const inside =
+        box.left >= margin &&
+        box.right <= viewWidth - margin &&
+        box.top >= margin &&
+        box.bottom <= viewHeight - margin
+      const overlaps = placed.some(
+        (other) =>
+          box.left < other.right + 8 &&
+          box.right + 8 > other.left &&
+          box.top < other.bottom + 6 &&
+          box.bottom + 6 > other.top,
+      )
+      // MapLibre marks a marker hidden by the globe; it must not take a slot.
+      const covered = card.element.classList.contains('maplibregl-marker-covered')
+      const show = !tooClose && inside && !overlaps && !covered && placed.length < MAX_VISIBLE_CARDS
+      card.element.classList.toggle('is-culled', !show)
+      if (show) placed.push(box)
+    }
+  }
+
+  useEffect(() => {
+    layoutRef.current = layoutCards
+  })
+
+  // Build one card per city. Markers move with the map for free, and the
+  // four-corner round shell is CSS only, so no WebGL work is added.
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !ready) return
+
+    for (const card of cityCards.current) card.marker.remove()
+    cityCards.current = []
+
+    // Cities with the fewest roles are added first, so busy cities draw on top.
+    for (const group of [...cityGroups].reverse()) {
+      const label = jobCountLabel(group.count)
+      const element = document.createElement('button')
+      element.type = 'button'
+      // Cards start hidden; the first layout pass shows the ones that fit.
+      element.className = 'city-card is-culled'
+      element.dataset.city = group.key
+      element.title = `${group.name}, ${group.country} · ${label}`
+      element.setAttribute('aria-label', `${group.name}, ${label}. Zoom to this city.`)
+
+      const pill = document.createElement('span')
+      pill.className = 'city-card-pill'
+
+      const photo = document.createElement('img')
+      photo.className = 'city-card-photo'
+      photo.src = group.photo
+      photo.alt = ''
+      photo.width = 36
+      photo.height = 36
+      photo.decoding = 'async'
+      photo.loading = 'lazy'
+
+      const body = document.createElement('span')
+      body.className = 'city-card-body'
+      const name = document.createElement('span')
+      name.className = 'city-card-name'
+      name.textContent = group.name
+      const count = document.createElement('span')
+      count.className = 'city-card-count'
+      count.textContent = label
+      body.appendChild(name)
+      body.appendChild(count)
+
+      pill.appendChild(photo)
+      pill.appendChild(body)
+      element.appendChild(pill)
+
+      element.addEventListener('click', (event) => {
+        event.stopPropagation()
+        map.easeTo({
+          center: [group.lng, group.lat],
+          zoom: Math.max(7.6, map.getZoom() + 2.6),
+          duration: 900,
+        })
+      })
+
+      const marker = new maplibregl.Marker({ element, anchor: 'center' })
+        .setLngLat([group.lng, group.lat])
+        .addTo(map)
+
+      cityCards.current.push({ marker, element, group, width: 0, height: 0 })
+    }
+
+    const measure = requestAnimationFrame(() => {
+      for (const card of cityCards.current) {
+        card.width = card.element.offsetWidth
+        card.height = card.element.offsetHeight
+      }
+      layoutRef.current()
+    })
+
+    return () => {
+      cancelAnimationFrame(measure)
+      for (const card of cityCards.current) card.marker.remove()
+      cityCards.current = []
+    }
+  }, [cityGroups, ready])
 
   useEffect(() => {
     const map = mapRef.current

@@ -682,6 +682,121 @@ button {
   background: var(--line);
 }
 
+/* ---------- city cards over the globe ---------- */
+
+.city-card {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  opacity: 1;
+  transition: opacity 0.2s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* MapLibre fades a marker that the globe hides to 0.2; a city card must go
+   fully, so the rule is stronger than the inline opacity MapLibre writes. */
+.city-card.is-culled,
+.city-card.maplibregl-marker-covered {
+  opacity: 0 !important;
+  pointer-events: none;
+}
+
+.city-card-pill {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 18px 6px 6px;
+  /* Curved on three corners, tighter at the bottom left, like a map tag. */
+  border-radius: 26px 26px 26px 14px;
+  border: 1px solid var(--card-border);
+  background: var(--card-bg);
+  box-shadow: 0 16px 34px rgba(0, 0, 0, 0.42);
+  backdrop-filter: blur(10px);
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+  transform-origin: 22px calc(100% + 8px);
+}
+
+.city-card:hover .city-card-pill {
+  transform: translateY(-2px) scale(1.03);
+  border-color: var(--accent-border-soft);
+  box-shadow: 0 22px 44px rgba(0, 0, 0, 0.5);
+}
+
+.city-card:focus-visible {
+  outline: none;
+}
+
+.city-card:focus-visible .city-card-pill {
+  outline: 2px solid var(--accent-border);
+  outline-offset: 3px;
+}
+
+.city-card-photo {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--surface-2);
+  box-shadow: 0 0 0 1px var(--hairline);
+}
+
+.city-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.city-card-name {
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  color: var(--text);
+  white-space: nowrap;
+  text-align: left;
+}
+
+.city-card-count {
+  font-size: 11px;
+  line-height: 1.2;
+  color: var(--muted);
+  white-space: nowrap;
+  text-align: left;
+}
+
+:root[data-theme='light'] .city-card-pill {
+  box-shadow: 0 14px 30px rgba(19, 34, 24, 0.18);
+}
+
+:root[data-theme='light'] .city-card:hover .city-card-pill {
+  box-shadow: 0 20px 40px rgba(19, 34, 24, 0.22);
+}
+
+@media (max-width: 720px) {
+  .city-card-pill {
+    gap: 8px;
+    padding: 5px 14px 5px 5px;
+    border-radius: 22px 22px 22px 12px;
+  }
+
+  .city-card-photo {
+    width: 30px;
+    height: 30px;
+  }
+
+  .city-card-name {
+    font-size: 12.5px;
+  }
+
+  .city-card-count {
+    font-size: 10px;
+  }
+}
+
 /* ---------- job preview ---------- */
 
 .job-preview {
