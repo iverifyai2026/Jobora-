@@ -148,6 +148,39 @@ Headcount Labs publishes no job-level coordinates: only some postings carry thei
 `latitude`/`longitude`. Rows without them are stored with `lat`/`lng` set to `NULL` and
 are reported by the map as awaiting coordinates instead of being placed at a guess.
 
+## Accounts and sign-in
+
+The browser talks to Supabase Auth directly, with the project's
+**publishable** key only (`src/lib/supabase.ts`). The service key never leaves
+the Worker, and the `jobora` schema stays closed to the browser: accounts live in
+Supabase's own `auth` schema, so no table or policy had to change.
+
+| Route | Purpose |
+| --- | --- |
+| `/signup` | Create an account with email and password, or with Google |
+| `/login` | Sign in, Google sign-in, forgot-password link |
+| `/forgot-password` | Request a reset link |
+| `/reset-password` | Set a new password from the emailed link |
+| `/auth/callback` | Landing point for confirmation and Google callbacks |
+| `/onboarding` | Signed-in entry point; holds the job the visitor tried to unlock |
+
+Email and password need no extra setup: the project requires email confirmation
+(`mailer_autoconfirm` off), and Supabase sends the message.
+
+Google needs an OAuth client once per project:
+
+1. Google Cloud console → APIs & Services → Credentials → Create OAuth client ID
+   (type *Web application*).
+2. Authorized redirect URI: `https://<project-ref>.supabase.co/auth/v1/callback`.
+3. Supabase dashboard → Authentication → Providers → Google: paste the client ID
+   and secret and enable it.
+
+Until then the "Continue with Google" button is real but says what is missing.
+
+The project URL and publishable key are committed because they are public by
+design; `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` override them for
+a different project. `/api/jobs` still needs no account.
+
 ## Reading the database
 
 `api/server.ts` is a dependency-free HTTP service (Node's `http` and `node:sqlite`) that

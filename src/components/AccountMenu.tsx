@@ -1,0 +1,92 @@
+import { useEffect, useRef, useState } from 'react'
+import { displayName, initialsFor, useAuth } from '../lib/auth'
+import { useRouter } from '../lib/router'
+
+/** Sign-in entry points for a visitor, or the account menu for a member. */
+export default function AccountMenu() {
+  const { user, ready, signOut } = useAuth()
+  const { navigate } = useRouter()
+  const [open, setOpen] = useState(false)
+  const wrapRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    function onPointerDown(event: MouseEvent) {
+      if (!wrapRef.current?.contains(event.target as Node)) setOpen(false)
+    }
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') setOpen(false)
+    }
+    document.addEventListener('mousedown', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [open])
+
+  if (!ready) return <span className="account-placeholder" aria-hidden="true" />
+
+  if (!user) {
+    return (
+      <div className="auth-actions">
+        <button type="button" className="btn-account" onClick={() => navigate('/login')}>
+          Sign in
+        </button>
+        <button type="button" className="btn-account btn-account-accent" onClick={() => navigate('/signup')}>
+          Create account
+        </button>
+      </div>
+    )
+  }
+
+  const name = displayName(user)
+
+  return (
+    <div className="account" ref={wrapRef}>
+      <button
+        type="button"
+        className="avatar avatar-btn"
+        onClick={() => setOpen((prev) => !prev)}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={`Account menu for ${name}`}
+        title={name}
+      >
+        {initialsFor(name)}
+      </button>
+
+      {open && (
+        <div className="account-menu" role="menu">
+          <div className="account-identity">
+            <span className="account-name">{name}</span>
+            <span className="account-email">{user.email}</span>
+          </div>
+          <button
+            type="button"
+            className="account-item"
+            role="menuitem"
+            onClick={() => {
+              setOpen(false)
+              navigate('/onboarding')
+            }}
+          >
+            My account
+          </button>
+          <button
+            type="button"
+            className="account-item account-item-quiet"
+            role="menuitem"
+            onClick={async () => {
+              setOpen(false)
+              await signOut()
+              navigate('/')
+            }}
+          >
+            Sign out
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}

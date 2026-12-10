@@ -4,6 +4,9 @@ import { relativePosted } from '../lib/filters'
 type Props = {
   job: Job
   onClose: () => void
+  /** Company details and the application link need an account. */
+  unlocked: boolean
+  onRequireAuth: (job: Job) => void
 }
 
 function companyColor(name: string): string {
@@ -14,7 +17,7 @@ function companyColor(name: string): string {
   return `hsl(${hue} 32% 26%)`
 }
 
-export default function JobPreview({ job, onClose }: Props) {
+export default function JobPreview({ job, onClose, unlocked, onRequireAuth }: Props) {
   return (
     <aside className="job-preview" aria-label={`${job.title} at ${job.company}`}>
       <div className="preview-head">
@@ -67,12 +70,40 @@ export default function JobPreview({ job, onClose }: Props) {
         </p>
       )}
 
-      <a className="preview-cta" href={job.url} target="_blank" rel="noreferrer">
-        View full job
-        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-          <path d="M7 17 17 7M9 7h8v8" />
-        </svg>
-      </a>
+      {unlocked ? (
+        <a className="preview-cta" href={job.url} target="_blank" rel="noreferrer">
+          View full job
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+            <path d="M7 17 17 7M9 7h8v8" />
+          </svg>
+        </a>
+      ) : (
+        <div className="preview-lock">
+          <p className="preview-lock-head">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9" aria-hidden="true">
+              <rect x="5" y="11" width="14" height="9" rx="2" />
+              <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+            </svg>
+            Company details are locked
+          </p>
+          <p className="preview-lock-text">
+            Create a free Jobora account to unlock the company information and the direct application link for this
+            role.
+          </p>
+          <button type="button" className="preview-cta" onClick={() => onRequireAuth(job)}>
+            Unlock this job
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <path d="M7 17 17 7M9 7h8v8" />
+            </svg>
+          </button>
+          <p className="preview-lock-alt">
+            Already a member?{' '}
+            <button type="button" className="link-btn" onClick={() => onRequireAuth(job)}>
+              Sign in to unlock
+            </button>
+          </p>
+        </div>
+      )}
 
       {job.locationSource === 'unresolved' && (
         <p className="preview-note">This listing has no coordinates yet, so it is not pinned on the map.</p>

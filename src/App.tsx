@@ -1,192 +1,65 @@
-import { useEffect, useMemo, useState } from 'react'
-import FilterBar from './components/FilterBar'
-import JobPreview from './components/JobPreview'
-import MapView from './components/MapView'
-import TopBar from './components/TopBar'
-import { CITIES } from './data/cities'
-import type { Job } from './data/jobs'
-import {
-  ACCELERATOR_OPTIONS,
-  EMPLOYMENT_TYPE_OPTIONS,
-  INDUSTRY_OPTIONS,
-  ROLE_OPTIONS,
-  WORK_TYPE_OPTIONS,
-  YC_OPTIONS,
-} from './data/jobs'
-import { EMPTY_FILTERS, formatNumber } from './lib/filters'
-import type { Filters } from './lib/filters'
-import { jobRepository } from './lib/jobsRepository'
-import type { JobPage, JobViewport } from './lib/jobsRepository'
-import { useDayNightTheme } from './lib/theme'
+import { useEffect } from 'react'
+import type { ReactNode } from 'react'
+import MapScreen from './MapScreen'
+import AuthCallbackPage from './pages/AuthCallbackPage'
+import AuthPage from './pages/AuthPage'
+import OnboardingPage from './pages/OnboardingPage'
+import PasswordResetPage from './pages/PasswordResetPage'
+import { useAuth } from './lib/auth'
+import { useRouter } from './lib/router'
 
-type Focus = { lat: number; lng: number; zoom: number; nonce: number }
-
-export default function App() {
-  const theme = useDayNightTheme()
-  const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS)
-  // The map opens on the whole world, so the first query can run before the
-  // basemap finishes loading instead of leaving the app empty.
-  const [viewport, setViewport] = useState<JobViewport | null>({
-    bounds: { west: -169, south: -56, east: 179, north: 74 },
-    zoom: 1,
-  })
-  const [page, setPage] = useState<JobPage | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-  const [selectedJob, setSelectedJob] = useState<Job | null>(null)
-  const [focus, setFocus] = useState<Focus | null>(null)
-
-  useEffect(() => {
-    if (!viewport) return
-    const controller = new AbortController()
-    let cancelled = false
-    setLoading(true)
-
-    jobRepository
-      .query(viewport, filters, controller.signal)
-      .then((result) => {
-        if (cancelled) return
-        setPage(result)
-        setError(null)
-        setLoading(false)
-      })
-      .catch((reason: unknown) => {
-        if (cancelled) return
-        if (reason instanceof DOMException && reason.name === 'AbortError') return
-        console.error('[jobora] job query failed', reason)
-        setError('Could not load jobs for this area. Retry by moving the map.')
-        setLoading(false)
-      })
-
-    return () => {
-      cancelled = true
-      controller.abort()
-    }
-  }, [viewport, filters])
-
-  const jobs = page?.jobs ?? []
-
-  const citiesInView = useMemo(() => new Set(jobs.map((job) => job.cityId)).size, [jobs])
-  const companiesInView = useMemo(() => new Set(jobs.map((job) => job.company)).size, [jobs])
-  const hiringNowCount = useMemo(() => jobs.filter((job) => job.hiringNow).length, [jobs])
-
-  const companiesByCity = useMemo(() => {
-    const map = new Map<string, number>()
-    for (const job of jobs) map.set(job.cityId, (map.get(job.cityId) ?? 0) + 1)
-    return map
-  }, [jobs])
-
-  const countries = useMemo(
-    () => [...new Set(CITIES.map((city) => city.country))].sort((a, b) => a.localeCompare(b)),
-    [],
-  )
-
-  const suggestions = useMemo(() => {
-    const q = filters.q.trim().toLowerCase()
-    if (!q) return []
-    return CITIES.filter(
-      (city) =>
-        city.name.toLowerCase().includes(q) ||
-        city.country.toLowerCase().includes(q) ||
-        q.split(/\s+/).every((part) => `${city.name} ${city.country}`.toLowerCase().includes(part)),
-    )
-      .sort((a, b) => b.companies - a.companies)
-      .slice(0, 6)
-  }, [filters.q])
-
-  const patchFilters = (patch: Partial<Filters>) => setFilters((prev) => ({ ...prev, ...patch }))
-  const resetFilters = () => {
-    setFilters(EMPTY_FILTERS)
-    setSelectedJob(null)
-  }
-
-  const goToCity = (id: string) => {
-    const city = CITIES.find((entry) => entry.id === id)
-    if (!city) return
-    setFilters((prev) => ({ ...prev, q: city.name }))
-    setFocus({ lat: city.lat, lng: city.lng, zoom: 8, nonce: Date.now() })
-    setSelectedJob(null)
-  }
-
+function RouteLoading({ label }: { label: string }) {
   return (
-    <div className="app">
-      <TopBar
-        query={filters.q}
-        onQueryChange={(q) => patchFilters({ q })}
-        suggestions={suggestions}
-        cityCompanies={companiesByCity}
-        onPickCity={goToCity}
-        openRoles={jobs.length}
-      />
-
-      <FilterBar
-        filters={filters}
-        onChange={patchFilters}
-        onReset={resetFilters}
-        resultCount={jobs.length}
-        cityCount={citiesInView}
-        countries={countries}
-        roleOptions={ROLE_OPTIONS}
-        workTypeOptions={WORK_TYPE_OPTIONS}
-        employmentTypeOptions={[...EMPLOYMENT_TYPE_OPTIONS]}
-        ycOptions={YC_OPTIONS}
-        acceleratorOptions={ACCELERATOR_OPTIONS}
-        industryOptions={INDUSTRY_OPTIONS}
-      />
-
-      <div className="stage">
-        <MapView
-          jobs={jobs}
-          selectedJobId={selectedJob?.id ?? null}
-          onSelectJob={setSelectedJob}
-          onViewportChange={setViewport}
-          focus={focus}
-          loading={loading}
-          theme={theme}
-        />
-
-        <div className="data-note">
-          <span className="data-dot" />
-          {page?.source === 'database' ? (
-            <>Live data from the Jobora database</>
-          ) : (
-            <>Demonstration data — connect the Jobora database for live roles</>
-          )}
-          {page && page.unresolvedCount > 0 && (
-            <span className="data-note-extra">{formatNumber(page.unresolvedCount)} awaiting coordinates</span>
-          )}
-        </div>
-
-        {error && (
-          <div className="map-error" role="alert">
-            {error}
-          </div>
-        )}
-
-        <div className="map-legend">
-          <div className="legend-stat">
-            <strong>{formatNumber(jobs.length)}</strong>
-            <span>roles in view</span>
-          </div>
-          <span className="legend-divider" />
-          <div className="legend-stat">
-            <strong>{formatNumber(citiesInView)}</strong>
-            <span>cities</span>
-          </div>
-          <span className="legend-divider" />
-          <div className="legend-stat">
-            <strong>{formatNumber(companiesInView)}</strong>
-            <span>companies</span>
-          </div>
-          <span className="legend-divider" />
-          <div className="legend-stat">
-            <strong className="is-green">{formatNumber(hiringNowCount)}</strong>
-            <span>hiring now</span>
-          </div>
-        </div>
-
-        {selectedJob && <JobPreview job={selectedJob} onClose={() => setSelectedJob(null)} />}
-      </div>
+    <div className="route-loading" role="status">
+      <span className="auth-spinner auth-spinner-lg" aria-hidden="true" />
+      <span>{label}</span>
     </div>
   )
+}
+
+function RedirectTo({ to }: { to: string }) {
+  const { navigate } = useRouter()
+  useEffect(() => {
+    navigate(to, { replace: true })
+  }, [to, navigate])
+  return <RouteLoading label="Taking you back…" />
+}
+
+/** Only a signed-in visitor reaches the account pages. */
+function RequireAuth({ children }: { children: ReactNode }) {
+  const { session, ready } = useAuth()
+  const { navigate } = useRouter()
+
+  useEffect(() => {
+    if (ready && !session) navigate('/login?next=onboarding', { replace: true })
+  }, [ready, session, navigate])
+
+  if (!ready || !session) return <RouteLoading label="Checking your session…" />
+  return <>{children}</>
+}
+
+export default function App() {
+  const { path } = useRouter()
+  const { session, ready } = useAuth()
+
+  if (path === '/login' || path === '/signup') {
+    if (!ready) return <RouteLoading label="Loading Jobora…" />
+    if (session) return <RedirectTo to="/" />
+    return <AuthPage mode={path === '/signup' ? 'signup' : 'signin'} />
+  }
+
+  if (path === '/forgot-password') return <PasswordResetPage mode="request" />
+  if (path === '/reset-password') return <PasswordResetPage mode="update" />
+  if (path === '/auth/callback') return <AuthCallbackPage />
+
+  if (path === '/onboarding') {
+    return (
+      <RequireAuth>
+        <OnboardingPage />
+      </RequireAuth>
+    )
+  }
+
+  // Every other path is the map, as before.
+  return <MapScreen />
 }

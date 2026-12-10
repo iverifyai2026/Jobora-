@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { City } from '../data/cities'
 import { formatNumber } from '../lib/filters'
+import AccountMenu from './AccountMenu'
 
 type Props = {
   query: string
@@ -101,9 +102,7 @@ export default function TopBar({
           <span className="dot" />
           {formatNumber(openRoles)} open roles
         </span>
-        <span className="avatar" aria-hidden="true">
-          V
-        </span>
+        <AccountMenu />
       </div>
     </header>
   )
