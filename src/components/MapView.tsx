@@ -139,14 +139,20 @@ const SKY: Record<ColorTheme, maplibregl.SkySpecification> = {
   },
 }
 
+/** MapLibre draws the globe about 165 px wide at zoom 0. */
+const GLOBE_PX = 165
+
 /**
- * Zoom that makes the sphere fill most of the frame. MapLibre draws the globe
- * about 170 px wide at zoom 0, so the zoom follows from the smaller side of the
- * container and the globe fits any screen without any tiles being cut.
+ * Zoom for the first frame: the sphere fills the map, so Europe and Africa are
+ * large instead of a small ball in the middle of empty space.
+ *
+ * On a tall screen (a phone) the height is the side that must be filled, so the
+ * globe reaches a little past the left and right edges, like in the phone
+ * design. On a wide screen the whole sphere stays in view.
  */
 function globeZoomFor(width: number, height: number): number {
-  const side = Math.min(width, height)
-  return Math.max(0, Math.log2((side * 0.94) / 170))
+  const side = height > width ? height * 0.98 : Math.min(width, height) * 0.94
+  return Math.max(0, Math.log2(side / GLOBE_PX))
 }
 
 function readViewport(map: maplibregl.Map): JobViewport {
