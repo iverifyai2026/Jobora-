@@ -30,7 +30,6 @@
   --hover: #18211c;
   --hairline: rgba(255, 255, 255, 0.08);
   --menu-shadow: 0 22px 50px rgba(0, 0, 0, 0.65);
-  --filterbar-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
   --card-bg: rgba(12, 17, 14, 0.97);
   --card-border: #26332c;
   --card-shadow: 0 30px 80px rgba(0, 0, 0, 0.66);
@@ -83,7 +82,6 @@
   --hover: #edf2e7;
   --hairline: rgba(13, 23, 18, 0.1);
   --menu-shadow: 0 22px 50px rgba(19, 34, 24, 0.16);
-  --filterbar-shadow: 0 18px 38px rgba(19, 34, 24, 0.12);
   --card-bg: rgba(255, 255, 255, 0.98);
   --card-border: #dbe3d5;
   --card-shadow: 0 30px 70px rgba(19, 34, 24, 0.18);
@@ -335,20 +333,22 @@ button {
 
 /* ---------- filters ---------- */
 
-/* The filters float as their own rounded card, clear of the edges. */
+/* The filters float over the map as a rounded card with no fill, so the map
+   stays visible behind them while panning and zooming. */
 .filterbar {
-  position: relative;
+  position: absolute;
+  top: 14px;
+  left: 16px;
+  right: 16px;
   z-index: 1100;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 12px;
-  margin: 14px 16px 0;
   padding: 14px 16px;
-  background: var(--filterbar-bg);
-  border: 1px solid var(--line);
+  background: transparent;
+  border: 1px solid var(--accent-border-soft);
   border-radius: 22px;
-  box-shadow: var(--filterbar-shadow);
 }
 
 .chips {
@@ -543,7 +543,7 @@ button {
 
 .map-loading {
   position: absolute;
-  top: 14px;
+  bottom: 92px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 850;
@@ -615,13 +615,13 @@ button {
 
 .data-note {
   position: absolute;
-  top: 14px;
-  left: 14px;
+  bottom: 92px;
+  left: 16px;
   z-index: 850;
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  max-width: calc(100% - 28px);
+  max-width: calc(100% - 32px);
   padding: 7px 12px;
   border-radius: 999px;
   border: 1px solid var(--hairline);
@@ -1012,8 +1012,10 @@ button {
   }
 
   .filterbar {
-    margin: 10px 12px 0;
-    padding: 12px 12px;
+    top: 10px;
+    left: 12px;
+    right: 12px;
+    padding: 12px;
     gap: 8px;
     border-radius: 20px;
   }
@@ -1028,7 +1030,7 @@ button {
   .map-legend {
     left: 8px;
     right: auto;
-    bottom: 8px;
+    bottom: 24px;
     gap: 10px;
     padding: 9px 12px;
   }
@@ -1051,23 +1053,34 @@ button {
   }
 
   .data-note {
-    top: 10px;
-    left: 10px;
-    right: 10px;
+    bottom: 84px;
+    left: 8px;
+    right: auto;
     font-size: 10.5px;
     padding: 6px 10px;
+  }
+
+  .map-loading {
+    bottom: 120px;
+  }
+
+  .map-error {
+    bottom: 152px;
   }
 
   .data-note-extra {
     display: none;
   }
 
-  /* Sit under the data note instead of colliding with the legend. */
+  /* The map credit sits below the legend, clear of the zoom buttons. */
   .map-credit {
-    top: 46px;
-    bottom: auto;
-    right: 8px;
+    top: auto;
+    left: 50%;
+    right: auto;
+    bottom: 2px;
+    transform: translateX(-50%);
     font-size: 9px;
+    white-space: nowrap;
   }
 
   .job-preview {

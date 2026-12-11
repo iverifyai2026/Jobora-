@@ -383,7 +383,9 @@ export default function MapView({ jobs, selectedJobId, onSelectJob, onViewportCh
     mapRef.current = map
 
     map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-right')
-    map.addControl(new maplibregl.ScaleControl({ maxWidth: 96, unit: 'metric' }), 'top-right')
+    // The filter card floats over the top-right corner, so the scale lives
+    // with the zoom buttons instead of hiding behind the card.
+    map.addControl(new maplibregl.ScaleControl({ maxWidth: 96, unit: 'metric' }), 'bottom-right')
     map.touchZoomRotate.enableRotation()
 
     // When the window changes size, keep the sphere in frame as long as the

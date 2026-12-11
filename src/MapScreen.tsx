@@ -139,21 +139,6 @@ export default function MapScreen() {
         openRoles={jobs.length}
       />
 
-      <FilterBar
-        filters={filters}
-        onChange={patchFilters}
-        onReset={resetFilters}
-        resultCount={jobs.length}
-        cityCount={citiesInView}
-        countries={countries}
-        roleOptions={ROLE_OPTIONS}
-        workTypeOptions={WORK_TYPE_OPTIONS}
-        employmentTypeOptions={[...EMPLOYMENT_TYPE_OPTIONS]}
-        ycOptions={YC_OPTIONS}
-        acceleratorOptions={ACCELERATOR_OPTIONS}
-        industryOptions={INDUSTRY_OPTIONS}
-      />
-
       <div className="stage">
         <MapView
           jobs={jobs}
@@ -163,6 +148,22 @@ export default function MapScreen() {
           focus={focus}
           loading={loading}
           theme={theme}
+        />
+
+        {/* The card sits over the map with no fill, so the map shows behind it. */}
+        <FilterBar
+          filters={filters}
+          onChange={patchFilters}
+          onReset={resetFilters}
+          resultCount={jobs.length}
+          cityCount={citiesInView}
+          countries={countries}
+          roleOptions={ROLE_OPTIONS}
+          workTypeOptions={WORK_TYPE_OPTIONS}
+          employmentTypeOptions={[...EMPLOYMENT_TYPE_OPTIONS]}
+          ycOptions={YC_OPTIONS}
+          acceleratorOptions={ACCELERATOR_OPTIONS}
+          industryOptions={INDUSTRY_OPTIONS}
         />
 
         <div className="data-note">
