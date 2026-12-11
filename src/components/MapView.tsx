@@ -538,6 +538,12 @@ export default function MapView({ jobs, selectedJobId, onSelectJob, onViewportCh
     const viewWidth = canvas.clientWidth
     const viewHeight = canvas.clientHeight
     const margin = 6
+    // The filter card floats over the map. A card under it would peek through
+    // the gaps between the chips, so keep the whole band clear.
+    const bar = document.querySelector('.filterbar')
+    const barBottom = bar
+      ? bar.getBoundingClientRect().bottom - canvas.getBoundingClientRect().top + 8
+      : 0
     const placed: Array<{ left: number; right: number; top: number; bottom: number }> = []
     const byCount = [...cityCards.current].sort((a, b) => b.group.count - a.group.count)
 
@@ -554,7 +560,7 @@ export default function MapView({ jobs, selectedJobId, onSelectJob, onViewportCh
       const inside =
         box.left >= margin &&
         box.right <= viewWidth - margin &&
-        box.top >= margin &&
+        box.top >= Math.max(margin, barBottom) &&
         box.bottom <= viewHeight - margin
       const overlaps = placed.some(
         (other) =>
