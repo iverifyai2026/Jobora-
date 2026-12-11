@@ -8,7 +8,7 @@ export type PendingJob = { job: Job; savedAt: number }
 
 /**
  * The job a visitor clicked before signing up. It is kept in localStorage, so
- * it survives the trip through sign-up, email confirmation or Google sign-in
+ * it survives the trip through sign-up and email confirmation (including a
  * (including a full page reload) and can be unlocked again without searching.
  */
 export function savePendingJob(job: Job): void {

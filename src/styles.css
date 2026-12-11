@@ -1898,62 +1898,6 @@ button {
   margin-top: 1px;
 }
 
-.google-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  width: 100%;
-  height: 46px;
-  border-radius: 12px;
-  border: 1px solid var(--a-line-strong);
-  background: var(--a-field);
-  color: var(--a-text);
-  font-family: inherit;
-  font-size: 14px;
-  font-weight: 550;
-  cursor: pointer;
-  transition: border-color 0.15s, background 0.15s;
-}
-
-.google-btn:hover:not(:disabled) {
-  border-color: #3c453e;
-  background: #141615;
-}
-
-.google-btn:disabled {
-  opacity: 0.6;
-  cursor: progress;
-}
-
-.google-block {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.google-error {
-  line-height: 1.5;
-}
-
-.auth-divider {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font-size: 10.5px;
-  letter-spacing: 0.13em;
-  text-transform: uppercase;
-  color: var(--a-muted);
-}
-
-.auth-divider::before,
-.auth-divider::after {
-  content: '';
-  flex: 1;
-  height: 1px;
-  background: var(--a-line);
-}
-
 .auth-form {
   display: flex;
   flex-direction: column;
@@ -2268,8 +2212,7 @@ button {
   }
 
   .field input,
-  .auth-submit,
-  .google-btn {
+  .auth-submit {
     height: 48px;
   }
 }

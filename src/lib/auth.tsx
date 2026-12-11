@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { Session, User } from '@supabase/supabase-js'
-import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL, supabase } from './supabase'
+import { supabase } from './supabase'
 
 export const AUTH_CALLBACK_PATH = '/auth/callback'
 
@@ -20,11 +20,8 @@ type AuthValue = {
   user: User | null
   /** False until the stored session has been read, so guards do not redirect early. */
   ready: boolean
-  /** null when the provider list could not be read. */
-  googleEnabled: boolean | null
   signIn: (email: string, password: string) => Promise<AuthResult>
   signUp: (input: { fullName: string; email: string; password: string }) => Promise<AuthResult>
-  signInWithGoogle: () => Promise<AuthResult>
   requestPasswordReset: (email: string) => Promise<AuthResult>
   resendConfirmation: (email: string) => Promise<AuthResult>
   updatePassword: (password: string) => Promise<AuthResult>
@@ -52,8 +49,6 @@ export function describeAuthError(message: string | undefined): string {
   if (lower.includes('is invalid')) return 'That email address is not accepted. Use a real inbox you can open.'
   if (lower.includes('rate limit') || lower.includes('only request this after') || lower.includes('too many'))
     return 'Too many attempts. Wait a minute, then try again.'
-  if (lower.includes('provider is not enabled') || lower.includes('unsupported provider'))
-    return 'Google sign-in is not configured yet. Add a Google client ID and secret in Supabase.'
   if (lower.includes('failed to fetch') || lower.includes('network') || lower.includes('load failed'))
     return 'Cannot reach the sign-in service. Check your connection and try again.'
   if (lower.includes('user not found')) return 'We could not find an account with this email.'
@@ -64,7 +59,6 @@ export function describeAuthError(message: string | undefined): string {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
   const [ready, setReady] = useState(false)
-  const [googleEnabled, setGoogleEnabled] = useState<boolean | null>(null)
 
   useEffect(() => {
     let active = true
@@ -88,25 +82,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => {
       active = false
       listener.subscription.unsubscribe()
-    }
-  }, [])
-
-  // Ask the project which providers are on. This is a public endpoint and lets
-  // the Google button explain itself instead of failing after a click.
-  useEffect(() => {
-    let active = true
-    fetch(`${SUPABASE_URL}/auth/v1/settings`, { headers: { apikey: SUPABASE_PUBLISHABLE_KEY } })
-      .then(async (response): Promise<{ external?: { google?: boolean } } | null> =>
-        response.ok ? ((await response.json()) as { external?: { google?: boolean } }) : null,
-      )
-      .then((body) => {
-        if (active && body?.external) setGoogleEnabled(Boolean(body.external.google))
-      })
-      .catch(() => {
-        // Unknown: the button still tries the real flow.
-      })
-    return () => {
-      active = false
     }
   }, [])
 
@@ -137,21 +112,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     },
     [],
   )
-
-  const signInWithGoogle = useCallback(async (): Promise<AuthResult> => {
-    const { data, error } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: {
-        redirectTo: authCallbackUrl(),
-        queryParams: { prompt: 'select_account' },
-      },
-    })
-    if (error) return { ok: false, message: describeAuthError(error.message) }
-    if (!data?.url) return { ok: false, message: 'Google sign-in did not start. Please try again.' }
-    // Hand the browser to Google; Supabase returns it to /auth/callback.
-    window.location.assign(data.url)
-    return { ok: true, needsConfirmation: false }
-  }, [])
 
   const requestPasswordReset = useCallback(async (email: string): Promise<AuthResult> => {
     const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
@@ -186,10 +146,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       session,
       user: session?.user ?? null,
       ready,
-      googleEnabled,
       signIn,
       signUp,
-      signInWithGoogle,
       requestPasswordReset,
       resendConfirmation,
       updatePassword,
@@ -198,10 +156,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [
       session,
       ready,
-      googleEnabled,
       signIn,
       signUp,
-      signInWithGoogle,
       requestPasswordReset,
       resendConfirmation,
       updatePassword,

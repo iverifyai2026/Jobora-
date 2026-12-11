@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import AuthShell from '../components/AuthShell'
-import GoogleButton from '../components/GoogleButton'
 import { useAuth } from '../lib/auth'
 import { readPendingJob } from '../lib/pendingJob'
 import { useRouter } from '../lib/router'
@@ -46,8 +45,8 @@ export default function AuthPage({ mode }: { mode: Mode }) {
   // A visitor who signed in from a shared link still lands where they were going.
   const nextPath = pending || search.get('next') === 'onboarding' ? '/onboarding' : '/'
 
-  const urlNote = search.get('error') === 'oauth'
-    ? 'Google sign-in was cancelled or did not finish. You can try again or use your email.'
+  const urlNote = search.get('error') === 'link'
+    ? 'That sign-in link did not work. Open the newest email we sent, or sign in again.'
     : search.get('expired') === '1'
       ? 'Your session expired. Sign in again to continue.'
       : null
@@ -161,12 +160,6 @@ export default function AuthPage({ mode }: { mode: Mode }) {
           {urlNote}
         </p>
       )}
-
-      <GoogleButton disabled={busy} />
-
-      <div className="auth-divider" role="separator">
-        <span>or with email</span>
-      </div>
 
       <form className="auth-form" onSubmit={onSubmit} noValidate>
         {formError && (

@@ -5,7 +5,7 @@ import { readPendingJob } from '../lib/pendingJob'
 import { useRouter } from '../lib/router'
 
 /**
- * Landing point for Google sign-in and email confirmation links. Supabase puts
+ * Landing point for email confirmation and reset links. Supabase puts
  * the session in the URL, the client picks it up, and this page waits for it
  * before sending the visitor on.
  */
@@ -21,7 +21,7 @@ export default function AuthCallbackPage() {
 
   useEffect(() => {
     if (providerError || providerErrorCode) {
-      navigate(`/login?error=oauth`, { replace: true })
+      navigate(`/login?error=link`, { replace: true })
       return
     }
     if (!ready) return

@@ -20,7 +20,7 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   auth: {
     // Keep the visitor signed in across visits, refresh the token in the
     // background, and pick up the tokens Supabase puts in the URL after an
-    // email link or a Google sign-in.
+    // email link or a password reset.
     persistSession: true,
     autoRefreshToken: true,
     detectSessionInUrl: true,
