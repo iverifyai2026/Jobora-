@@ -18,6 +18,7 @@ import { useAuth } from './lib/auth'
 import { EMPTY_FILTERS, formatNumber } from './lib/filters'
 import type { Filters } from './lib/filters'
 import { cityKey } from './lib/cityCards'
+import { isEnglishListing } from './lib/language'
 import type { CityGroup } from './lib/cityCards'
 import { jobRepository } from './lib/jobsRepository'
 import type { JobPage, JobViewport } from './lib/jobsRepository'
@@ -81,7 +82,8 @@ export default function MapScreen() {
     if (pending) setSelectedJob(pending.job)
   }, [session])
 
-  const jobs = page?.jobs ?? []
+  // The map speaks English: listings written in another script stay out of it.
+  const jobs = useMemo(() => (page?.jobs ?? []).filter(isEnglishListing), [page])
 
   const citiesInView = useMemo(() => new Set(jobs.map((job) => job.cityId)).size, [jobs])
   const companiesInView = useMemo(() => new Set(jobs.map((job) => job.company)).size, [jobs])
@@ -187,6 +189,7 @@ export default function MapScreen() {
           ) : (
             <>Demonstration data — connect the Jobora database for live roles</>
           )}
+          <span className="data-note-extra">English listings only</span>
           {page && page.unresolvedCount > 0 && (
             <span className="data-note-extra">{formatNumber(page.unresolvedCount)} awaiting coordinates</span>
           )}

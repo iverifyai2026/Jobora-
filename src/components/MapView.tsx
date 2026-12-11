@@ -18,6 +18,18 @@ const JOBS_SOURCE = 'jobs'
 /** First camera: the sphere centred on Europe, Africa and the Atlantic. */
 const GLOBE_CENTER: [number, number] = [10, 16]
 
+/**
+ * Laptops and larger screens get a flat map: the whole world at once, with no
+ * horizon. Phones and small tablets keep the globe.
+ */
+const FLAT_MIN_WIDTH = 900
+const FLAT_CENTER: [number, number] = [10, 22]
+/** The flat home view: every continent, with the empty polar caps left out. */
+const FLAT_BOUNDS: [[number, number], [number, number]] = [
+  [-168, -58],
+  [179, 76],
+]
+
 type Focus = { lat: number; lng: number; zoom: number; nonce: number }
 
 /**
@@ -177,6 +189,15 @@ function globeZoomFor(width: number, height: number): number {
   return Math.max(0, Math.log2(side / GLOBE_PX))
 }
 
+/**
+ * Zoom for the flat world. In Mercator the world is a square, 512 px wide at
+ * zoom 0, so the narrow side of the screen decides how much of it fits.
+ */
+function flatZoomFor(width: number, height: number): number {
+  const side = Math.min(width, height) * 0.96
+  return Math.max(0, Math.log2(side / 512))
+}
+
 function readViewport(map: maplibregl.Map): JobViewport {
   const bounds = map.getBounds()
   const box: Bounds = {
@@ -236,6 +257,16 @@ function applyJoboraTheme(map: maplibregl.Map, palette: MapPalette) {
         if (/poi|transit/.test(tags)) {
           map.setLayoutProperty(layer.id, 'visibility', 'none')
           continue
+        }
+        // Place names follow the English interface: one Latin name, no second
+        // line in the local script.
+        if (layer.id.startsWith('label_')) {
+          map.setLayoutProperty(layer.id, 'text-field', [
+            'coalesce',
+            ['get', 'name:en'],
+            ['get', 'name:latin'],
+            ['get', 'name'],
+          ] as never)
         }
         const isWater = /water|marine|ocean/.test(tags)
         map.setPaintProperty(layer.id, 'text-color', isWater ? palette.labelWater : palette.labelLand)
@@ -359,6 +390,8 @@ export default function MapView({
   const [ready, setReady] = useState(false)
   const cityCards = useRef<CityCard[]>([])
   const layoutRef = useRef<() => void>(() => {})
+  /** True while the map is the flat world view used on large screens. */
+  const flatRef = useRef(false)
 
   const selectRef = useRef(onSelectJob)
   const openCityRef = useRef(onOpenCity)
@@ -377,19 +410,24 @@ export default function MapView({
     const container = containerRef.current
     if (!container) return
 
+    const flat = container.clientWidth >= FLAT_MIN_WIDTH
+    flatRef.current = flat
     const map = new maplibregl.Map({
       container,
       style: STYLE_URL,
-      center: GLOBE_CENTER,
-      zoom: globeZoomFor(container.clientWidth, container.clientHeight),
+      center: flat ? FLAT_CENTER : GLOBE_CENTER,
+      zoom: flat
+        ? flatZoomFor(container.clientWidth, container.clientHeight)
+        : globeZoomFor(container.clientWidth, container.clientHeight),
       minZoom: 0,
       maxZoom: 18,
-      // A globe can be tilted far enough to see the horizon.
-      maxPitch: 85,
+      // A globe can be tilted far enough to see the horizon; a flat map stays flat.
+      maxPitch: flat ? 0 : 85,
       attributionControl: false,
-      // Drag spins the globe; right-drag or Ctrl-drag tilts and turns it.
-      dragRotate: true,
-      renderWorldCopies: true,
+      // Drag spins the globe. The flat map has no rotation to drag.
+      dragRotate: !flat,
+      // Copies of the flat world would only repeat continents on a wide screen.
+      renderWorldCopies: !flat,
       // Tiles and markers appear as soon as they arrive; a fade only delays them.
       fadeDuration: 0,
     })
@@ -399,15 +437,43 @@ export default function MapView({
     // The filter card floats over the top-right corner, so the scale lives
     // with the zoom buttons instead of hiding behind the card.
     map.addControl(new maplibregl.ScaleControl({ maxWidth: 96, unit: 'metric' }), 'bottom-right')
-    map.touchZoomRotate.enableRotation()
+    if (!flat) map.touchZoomRotate.enableRotation()
 
-    // When the window changes size, keep the sphere in frame as long as the
-    // visitor has not zoomed in on a place.
-    let globeFit = 0
+    // Home view: the globe fitted as a sphere, or the flat world framed to fill
+    // the screen. It is used on the first frame and again after a resize.
+    let worldFit = 0
+    const goHome = () => {
+      if (flatRef.current) {
+        const camera = map.cameraForBounds(FLAT_BOUNDS, { padding: 16 })
+        if (camera?.center) {
+          const center = maplibregl.LngLat.convert(camera.center)
+          map.jumpTo({ center: [center.lng, center.lat], zoom: camera.zoom ?? map.getZoom() })
+        }
+      } else {
+        map.jumpTo({ center: GLOBE_CENTER, zoom: globeZoomFor(container.clientWidth, container.clientHeight) })
+      }
+      worldFit = map.getZoom()
+    }
+    if (flat) goHome()
+
+    // When the window changes size, keep the whole world in frame as long as
+    // the visitor has not zoomed in on a place. Crossing the wide-screen limit
+    // swaps the globe for the flat map and back.
     const onResize = () => {
-      const fit = globeZoomFor(container.clientWidth, container.clientHeight)
-      if (map.getZoom() <= globeFit + 0.01) map.jumpTo({ center: map.getCenter(), zoom: fit })
-      globeFit = fit
+      const nowFlat = container.clientWidth >= FLAT_MIN_WIDTH
+      if (nowFlat !== flatRef.current) {
+        flatRef.current = nowFlat
+        map.setProjection({ type: nowFlat ? 'mercator' : 'globe' })
+        map.setMaxPitch(nowFlat ? 0 : 85)
+        if (nowFlat) map.dragRotate.disable()
+        else map.dragRotate.enable()
+        // The flat map has no horizon, so its sky is not drawn.
+        if (nowFlat) map.jumpTo({ pitch: 0, bearing: 0 })
+        else map.setSky(SKY[themeRef.current])
+        goHome()
+        return
+      }
+      if (map.getZoom() <= worldFit + 0.01) goHome()
     }
     map.on('resize', onResize)
 
@@ -419,12 +485,12 @@ export default function MapView({
 
     map.on('load', () => {
       const palette = MAP_PALETTES[themeRef.current]
-      // The world as a sphere. Zooming in blends it into the flat map by itself.
-      map.setProjection({ type: 'globe' })
-      map.setSky(SKY[themeRef.current])
+      // Large screens show the flat world; small ones show the sphere.
+      map.setProjection({ type: flatRef.current ? 'mercator' : 'globe' })
+      if (!flatRef.current) map.setSky(SKY[themeRef.current])
       addJobLayers(map, palette)
       applyJoboraTheme(map, palette)
-      globeFit = globeZoomFor(container.clientWidth, container.clientHeight)
+      worldFit = map.getZoom()
       setReady(true)
       viewportRef.current(readViewport(map))
     })
@@ -496,7 +562,7 @@ export default function MapView({
     const map = mapRef.current
     if (!map || !ready) return
     applyJoboraTheme(map, MAP_PALETTES[theme])
-    map.setSky(SKY[theme])
+    if (!flatRef.current) map.setSky(SKY[theme])
   }, [theme, ready])
 
   const collection = useMemo<FeatureCollection<Point>>(() => {
