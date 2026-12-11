@@ -53,6 +53,8 @@ export type Job = {
   salary: string | null
   /** Original application URL on the employer's or job board's site */
   url: string
+  /** Hiring contact, shown only to signed-in visitors */
+  contactEmail?: string | null
   postedDaysAgo: number | null
   hiringNow: boolean
   /** Funding labels, when the job board records them */
@@ -226,6 +228,7 @@ function buildJobsForCity(cityId: string, seed: number): Job[] {
       seniority,
       salary: rnd() > 0.16 ? `$${low}k – $${high}k` : null,
       url: `https://jobs.example.com/${slug(company)}/${city.id}-${i}`,
+      contactEmail: `careers@${slug(company)}.example`,
       postedDaysAgo: 1 + Math.floor(rnd() * 29),
       hiringNow: rnd() > 0.22,
       yc: ycRoll > 0.58 ? pick(YC_BATCHES) : null,

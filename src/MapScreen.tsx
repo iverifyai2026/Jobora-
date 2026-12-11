@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import CityJobsPanel from './components/CityJobsPanel'
 import FilterBar from './components/FilterBar'
 import JobPreview from './components/JobPreview'
 import MapView from './components/MapView'
@@ -16,6 +17,8 @@ import {
 import { useAuth } from './lib/auth'
 import { EMPTY_FILTERS, formatNumber } from './lib/filters'
 import type { Filters } from './lib/filters'
+import { cityKey } from './lib/cityCards'
+import type { CityGroup } from './lib/cityCards'
 import { jobRepository } from './lib/jobsRepository'
 import type { JobPage, JobViewport } from './lib/jobsRepository'
 import { readPendingJob, savePendingJob } from './lib/pendingJob'
@@ -39,6 +42,7 @@ export default function MapScreen() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [selectedJob, setSelectedJob] = useState<Job | null>(null)
+  const [openCity, setOpenCity] = useState<CityGroup | null>(null)
   const [focus, setFocus] = useState<Focus | null>(null)
 
   useEffect(() => {
@@ -82,6 +86,12 @@ export default function MapScreen() {
   const citiesInView = useMemo(() => new Set(jobs.map((job) => job.cityId)).size, [jobs])
   const companiesInView = useMemo(() => new Set(jobs.map((job) => job.company)).size, [jobs])
   const hiringNowCount = useMemo(() => jobs.filter((job) => job.hiringNow).length, [jobs])
+
+  // The jobs behind the open city card, in the same order the map groups them.
+  const cityJobs = useMemo(
+    () => (openCity ? jobs.filter((job) => cityKey(job) === openCity.key) : []),
+    [jobs, openCity],
+  )
 
   const companiesByCity = useMemo(() => {
     const map = new Map<string, number>()
@@ -144,6 +154,10 @@ export default function MapScreen() {
           jobs={jobs}
           selectedJobId={selectedJob?.id ?? null}
           onSelectJob={setSelectedJob}
+          onOpenCity={(city) => {
+            setSelectedJob(null)
+            setOpenCity(city)
+          }}
           onViewportChange={setViewport}
           focus={focus}
           loading={loading}
@@ -205,6 +219,16 @@ export default function MapScreen() {
             <span>hiring now</span>
           </div>
         </div>
+
+        {openCity && (
+          <CityJobsPanel
+            city={openCity}
+            jobs={cityJobs}
+            onClose={() => setOpenCity(null)}
+            unlocked={Boolean(session)}
+            onRequireAuth={requireAccount}
+          />
+        )}
 
         {selectedJob && (
           <JobPreview

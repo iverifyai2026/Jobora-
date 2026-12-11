@@ -42,6 +42,8 @@ type Props = {
   jobs: Job[]
   selectedJobId: string | null
   onSelectJob: (job: Job) => void
+  /** A city card was clicked: open the list of that city's jobs. */
+  onOpenCity: (city: CityGroup) => void
   onViewportChange: (viewport: JobViewport) => void
   focus: Focus | null
   loading: boolean
@@ -342,7 +344,16 @@ function addJobLayers(map: maplibregl.Map, palette: MapPalette) {
   })
 }
 
-export default function MapView({ jobs, selectedJobId, onSelectJob, onViewportChange, focus, loading, theme }: Props) {
+export default function MapView({
+  jobs,
+  selectedJobId,
+  onSelectJob,
+  onOpenCity,
+  onViewportChange,
+  focus,
+  loading,
+  theme,
+}: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<maplibregl.Map | null>(null)
   const [ready, setReady] = useState(false)
@@ -350,11 +361,13 @@ export default function MapView({ jobs, selectedJobId, onSelectJob, onViewportCh
   const layoutRef = useRef<() => void>(() => {})
 
   const selectRef = useRef(onSelectJob)
+  const openCityRef = useRef(onOpenCity)
   const viewportRef = useRef(onViewportChange)
   const jobsRef = useRef(jobs)
   const themeRef = useRef(theme)
   useEffect(() => {
     selectRef.current = onSelectJob
+    openCityRef.current = onOpenCity
     viewportRef.current = onViewportChange
     jobsRef.current = jobs
     themeRef.current = theme
@@ -599,7 +612,7 @@ export default function MapView({ jobs, selectedJobId, onSelectJob, onViewportCh
       element.className = 'city-card is-culled'
       element.dataset.city = group.key
       element.title = `${group.name}, ${group.country} · ${label}`
-      element.setAttribute('aria-label', `${group.name}, ${label}. Zoom to this city.`)
+      element.setAttribute('aria-label', `${group.name}, ${label}. Open the job list.`)
 
       const pill = document.createElement('span')
       pill.className = 'city-card-pill'
@@ -628,13 +641,11 @@ export default function MapView({ jobs, selectedJobId, onSelectJob, onViewportCh
       pill.appendChild(body)
       element.appendChild(pill)
 
+      // The card opens the city's job list instead of moving the camera, so a
+      // visitor can read the roles without losing the view of the globe.
       element.addEventListener('click', (event) => {
         event.stopPropagation()
-        map.easeTo({
-          center: [group.lng, group.lat],
-          zoom: Math.max(7.6, map.getZoom() + 2.6),
-          duration: 900,
-        })
+        openCityRef.current(group)
       })
 
       const marker = new maplibregl.Marker({ element, anchor: 'center' })

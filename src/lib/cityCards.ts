@@ -53,6 +53,11 @@ export function cityPhoto(key: string): string {
   return CITY_PHOTOS[hash(key) % CITY_PHOTOS.length]
 }
 
+/** The key that ties a job to its city card. */
+export function cityKey(job: Job): string {
+  return job.cityId || `${job.city}-${job.country}`
+}
+
 /** "1 job" / "34 jobs", with thousands separated. */
 export function jobCountLabel(count: number): string {
   return `${formatNumber(count)} ${count === 1 ? 'job' : 'jobs'}`
@@ -76,7 +81,7 @@ export function groupJobsByCity(jobs: Job[], limit = MAX_CITY_CARDS): CityGroup[
     // A record without coordinates or a city name cannot be a city card.
     if (job.lat === null || job.lng === null) continue
     if (!job.city.trim()) continue
-    const key = job.cityId || `${job.city}-${job.country}`
+    const key = cityKey(job)
     const bucket = buckets.get(key)
     if (bucket) {
       bucket.lats.push(job.lat)
