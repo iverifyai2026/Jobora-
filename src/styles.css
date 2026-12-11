@@ -176,6 +176,7 @@ button {
 .search-wrap {
   position: relative;
   flex: 1;
+  min-width: 0;
   max-width: 720px;
 }
 
@@ -1360,6 +1361,15 @@ button {
     display: none;
   }
 
+  /* Keep the menu button in view: the top bar has too little room for the pill. */
+  .live-pill {
+    display: none;
+  }
+
+  .topbar-right {
+    gap: 8px;
+  }
+
   .filterbar {
     top: 10px;
     left: 12px;
@@ -2225,4 +2235,140 @@ button {
   .auth-column {
     max-width: 100%;
   }
+}
+
+/* ---------- site menu ---------- */
+
+.site-menu-wrap {
+  position: relative;
+  flex: none;
+}
+
+.menu-btn {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 10px;
+  border: 1px solid var(--field-border);
+  background: var(--field-bg);
+  color: var(--text);
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.menu-btn:hover {
+  border-color: var(--field-border-hover);
+  background: var(--hover);
+}
+
+.site-menu {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  z-index: 1300;
+  width: 190px;
+  padding: 6px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  box-shadow: var(--menu-shadow);
+}
+
+/* ---------- site pages ---------- */
+
+.site-page {
+  min-height: 100dvh;
+  padding: 28px 22px 56px;
+  background: var(--bg);
+  color: var(--text);
+  overflow-y: auto;
+}
+
+.site-page-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  max-width: 620px;
+  margin: 0 auto;
+  padding-top: 34px;
+}
+
+.site-page-brand {
+  margin-bottom: 18px;
+}
+
+.site-page-eyebrow {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent-text);
+}
+
+.site-page-title {
+  margin: 0;
+  font-family: 'Fraunces', Georgia, serif;
+  font-size: clamp(28px, 5vw, 40px);
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+.site-page-intro {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--text-soft);
+}
+
+.site-page-points {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.site-page-points li {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.site-page-points strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.site-page-points span {
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+.site-page-cta {
+  margin-top: 14px;
+  height: 40px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.site-page-cta:hover {
+  background: var(--accent-hover);
 }

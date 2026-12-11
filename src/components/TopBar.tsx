@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { City } from '../data/cities'
 import { formatNumber } from '../lib/filters'
 import AccountMenu from './AccountMenu'
+import SiteMenu from './SiteMenu'
 
 type Props = {
   query: string
@@ -103,6 +104,7 @@ export default function TopBar({
           {formatNumber(openRoles)} open roles
         </span>
         <AccountMenu />
+        <SiteMenu />
       </div>
     </header>
   )

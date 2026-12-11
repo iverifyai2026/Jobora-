@@ -5,6 +5,7 @@ import AuthCallbackPage from './pages/AuthCallbackPage'
 import AuthPage from './pages/AuthPage'
 import OnboardingPage from './pages/OnboardingPage'
 import PasswordResetPage from './pages/PasswordResetPage'
+import SitePage from './pages/SitePage'
 import { useAuth } from './lib/auth'
 import { useRouter } from './lib/router'
 
@@ -51,6 +52,11 @@ export default function App() {
   if (path === '/forgot-password') return <PasswordResetPage mode="request" />
   if (path === '/reset-password') return <PasswordResetPage mode="update" />
   if (path === '/auth/callback') return <AuthCallbackPage />
+
+  if (path === '/how-it-works') return <SitePage slug="how-it-works" />
+  if (path === '/about') return <SitePage slug="about" />
+  if (path === '/blog') return <SitePage slug="blog" />
+  if (path === '/pricing') return <SitePage slug="pricing" />
 
   if (path === '/onboarding') {
     return (
