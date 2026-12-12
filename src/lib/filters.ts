@@ -24,6 +24,22 @@ export const EMPTY_FILTERS: Filters = {
   industry: '',
 }
 
+/** Read the map filters a link carries, such as the dashboard's career link. */
+export function filtersFromSearch(search: URLSearchParams): Filters {
+  const value = (key: keyof Filters) => (search.get(key) ?? '').trim()
+  return {
+    q: value('q'),
+    hiringNow: search.get('hiringNow') === 'true',
+    role: value('role'),
+    country: value('country'),
+    workType: value('workType'),
+    employmentType: value('employmentType'),
+    yc: value('yc'),
+    accelerator: value('accelerator'),
+    industry: value('industry'),
+  }
+}
+
 export function isFiltering(f: Filters): boolean {
   return Boolean(
     f.q.trim() ||

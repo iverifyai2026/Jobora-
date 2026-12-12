@@ -68,10 +68,10 @@ export default function AccountMenu() {
             role="menuitem"
             onClick={() => {
               setOpen(false)
-              navigate('/onboarding')
+              navigate('/dashboard')
             }}
           >
-            My account
+            My dashboard
           </button>
           <button
             type="button"

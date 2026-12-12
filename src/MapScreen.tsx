@@ -15,7 +15,7 @@ import {
   YC_OPTIONS,
 } from './data/jobs'
 import { useAuth } from './lib/auth'
-import { EMPTY_FILTERS, formatNumber } from './lib/filters'
+import { EMPTY_FILTERS, filtersFromSearch, formatNumber } from './lib/filters'
 import type { Filters } from './lib/filters'
 import { cityKey } from './lib/cityCards'
 import { isEnglishListing } from './lib/language'
@@ -31,8 +31,9 @@ type Focus = { lat: number; lng: number; zoom: number; nonce: number }
 export default function MapScreen() {
   const theme = useDayNightTheme()
   const { session } = useAuth()
-  const { navigate } = useRouter()
-  const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS)
+  const { navigate, search } = useRouter()
+  // A career link from the dashboard opens the map already filtered.
+  const [filters, setFilters] = useState<Filters>(() => filtersFromSearch(search))
   // The map opens on the whole world, so the first query can run before the
   // basemap finishes loading instead of leaving the app empty.
   const [viewport, setViewport] = useState<JobViewport | null>({

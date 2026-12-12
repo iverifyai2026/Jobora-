@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import AuthShell from '../components/AuthShell'
 import { useAuth } from '../lib/auth'
-import { readPendingJob } from '../lib/pendingJob'
 import { useRouter } from '../lib/router'
 
 /**
@@ -26,7 +25,7 @@ export default function AuthCallbackPage() {
     }
     if (!ready) return
     if (session) {
-      navigate(readPendingJob() ? '/onboarding' : '/', { replace: true })
+      navigate('/dashboard', { replace: true })
       return
     }
     const timer = window.setTimeout(() => setSlow(true), 6000)

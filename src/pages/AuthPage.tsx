@@ -42,8 +42,9 @@ export default function AuthPage({ mode }: { mode: Mode }) {
   const [resendNote, setResendNote] = useState<string | null>(null)
 
   const isSignup = mode === 'signup'
-  // A visitor who signed in from a shared link still lands where they were going.
-  const nextPath = pending || search.get('next') === 'onboarding' ? '/onboarding' : '/'
+  // Every signed-in visitor lands on the dashboard, which shows the job they
+  // saved before signing up.
+  const nextPath = '/dashboard'
 
   const urlNote = search.get('error') === 'link'
     ? 'That sign-in link did not work. Open the newest email we sent, or sign in again.'

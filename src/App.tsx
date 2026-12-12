@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import MapScreen from './MapScreen'
 import AuthCallbackPage from './pages/AuthCallbackPage'
 import AuthPage from './pages/AuthPage'
-import OnboardingPage from './pages/OnboardingPage'
+import DashboardPage from './pages/DashboardPage'
 import PasswordResetPage from './pages/PasswordResetPage'
 import SitePage from './pages/SitePage'
 import { useAuth } from './lib/auth'
@@ -58,10 +58,13 @@ export default function App() {
   if (path === '/blog') return <SitePage slug="blog" />
   if (path === '/pricing') return <SitePage slug="pricing" />
 
-  if (path === '/onboarding') {
+  // Old links to the post-sign-up page land on the dashboard.
+  if (path === '/onboarding') return <RedirectTo to="/dashboard" />
+
+  if (path === '/dashboard') {
     return (
       <RequireAuth>
-        <OnboardingPage />
+        <DashboardPage />
       </RequireAuth>
     )
   }
