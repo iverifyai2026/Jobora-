@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { isAdmin } from '../lib/articles'
 import { displayName, initialsFor, useAuth } from '../lib/auth'
 import { useRouter } from '../lib/router'
 
@@ -73,6 +74,19 @@ export default function AccountMenu() {
           >
             My dashboard
           </button>
+          {isAdmin(user) && (
+            <button
+              type="button"
+              className="account-item"
+              role="menuitem"
+              onClick={() => {
+                setOpen(false)
+                navigate('/admin/articles')
+              }}
+            >
+              Write articles
+            </button>
+          )}
           <button
             type="button"
             className="account-item account-item-quiet"

@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import type { ReactNode } from 'react'
 import MapScreen from './MapScreen'
+import AdminPage from './pages/AdminPage'
 import AuthCallbackPage from './pages/AuthCallbackPage'
 import AuthPage from './pages/AuthPage'
 import DashboardPage from './pages/DashboardPage'
@@ -57,6 +58,8 @@ export default function App() {
   if (path === '/about') return <SitePage slug="about" />
   if (path === '/blog') return <SitePage slug="blog" />
   if (path === '/pricing') return <SitePage slug="pricing" />
+  if (path === '/privacy') return <SitePage slug="privacy" />
+  if (path === '/terms') return <SitePage slug="terms" />
 
   // Old links to the post-sign-up page land on the dashboard.
   if (path === '/onboarding') return <RedirectTo to="/dashboard" />
@@ -65,6 +68,16 @@ export default function App() {
     return (
       <RequireAuth>
         <DashboardPage />
+      </RequireAuth>
+    )
+  }
+
+  // The article editor. The page checks the account, and the database checks it
+  // again on every write.
+  if (path === '/admin' || path === '/admin/articles') {
+    return (
+      <RequireAuth>
+        <AdminPage />
       </RequireAuth>
     )
   }

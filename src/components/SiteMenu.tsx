@@ -8,6 +8,12 @@ export const SITE_PAGES = [
   { path: '/pricing', label: 'Pricing' },
 ] as const
 
+/** Legal pages sit under a divider, so the main menu stays short. */
+const LEGAL_PAGES = [
+  { path: '/privacy', label: 'Privacy policy' },
+  { path: '/terms', label: 'Terms of service' },
+] as const
+
 /** Menu button in the top right that opens the site pages. */
 export default function SiteMenu() {
   const { navigate } = useRouter()
@@ -53,6 +59,21 @@ export default function SiteMenu() {
               key={page.path}
               type="button"
               className="account-item"
+              role="menuitem"
+              onClick={() => {
+                setOpen(false)
+                navigate(page.path)
+              }}
+            >
+              {page.label}
+            </button>
+          ))}
+          <span className="site-menu-divider" role="separator" />
+          {LEGAL_PAGES.map((page) => (
+            <button
+              key={page.path}
+              type="button"
+              className="account-item account-item-quiet"
               role="menuitem"
               onClick={() => {
                 setOpen(false)
