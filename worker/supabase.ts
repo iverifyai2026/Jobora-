@@ -19,6 +19,8 @@ export type Env = {
   /** service_role key or a newer `sb_secret_…` key (Cloudflare secret). */
   SUPABASE_SERVICE_ROLE_KEY: string
   HEADCOUNTLABS_API_KEY: string
+  /** Second job feed, used for remote and startup roles. */
+  FREEHIRE_API_KEY?: string
   JOBORA_SYNC_SECRET?: string
   JOBORA_SYNC_MAX_RECORDS?: string
   /** Optional override for the weekly record policy (default 20,000). */

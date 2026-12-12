@@ -148,6 +148,52 @@ Headcount Labs publishes no job-level coordinates: only some postings carry thei
 `latitude`/`longitude`. Rows without them are stored with `lat`/`lng` set to `NULL` and
 are reported by the map as awaiting coordinates instead of being placed at a guess.
 
+## Job ingestion (freehire)
+
+freehire (https://freehire.me) is the second feed. It fills the map with the
+roles Headcount Labs does not have, in this priority order:
+
+1. remote roles at startups,
+2. every other remote role,
+3. startups that are not remote.
+
+Newest first inside each group, worldwide. A row is stored as
+`freehire:<public_slug>`, and only when the same employer and title is not
+already stored from Headcount Labs, so it never duplicates the main feed.
+
+| Budget | Limit |
+| --- | --- |
+| First load | 10,000 jobs, once |
+| Every later UTC day | 100 jobs |
+
+The Worker's cron checks the day's counter and stops at 100. The first load is
+a separate local command, because 10,000 rows need more requests than one Worker
+invocation can make:
+
+```bash
+npm run freehire -- backfill --target=10000   # first load, resumable
+npm run freehire -- daily                     # top up the day's 100
+npm run freehire -- status                    # counters and the last run
+```
+
+`backfill` is resumable: if it stops at the page cap, run it again. The
+counters live in `jobora.sync_state` (`freehire.day`, `freehire.backfill`), so
+a repeated run cannot overspend either budget.
+
+freehire publishes no coordinates. A new row takes the average position of the
+rows already stored in the same city and country, or in the same country when
+it names no city (most remote roles). The map therefore places it by a real
+place and never by a guess. A row whose country has no stored position stays
+unmapped, like the Headcount rows without a posting position.
+
+Apply `supabase/freehire.sql` once (SQL editor or migration tool). It adds the
+`source` column, the employer+title index and the five `jobora_api_freehire_*`
+functions. Then add the key to the Worker:
+
+```bash
+npx wrangler secret put FREEHIRE_API_KEY
+```
+
 ## Accounts and sign-in
 
 The browser talks to Supabase Auth directly, with the project's

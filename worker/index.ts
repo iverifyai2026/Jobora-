@@ -2,6 +2,7 @@
 import type { Env } from './supabase'
 import { handleJobs } from './jobsApi'
 import { describeClientFailure, inspectConfig, rpc } from './supabase'
+import { runFreehireSync } from './freehire'
 import { runSync } from './sync'
 
 export { Env }
@@ -125,6 +126,16 @@ export default {
         console.log('[jobora-sync]', JSON.stringify(report))
       }).catch((error) => {
         console.error('[jobora-sync] failed', error instanceof Error ? error.message : 'unknown error')
+      }),
+    )
+
+    // The second feed. It stores at most 100 jobs per UTC day (the first load is
+    // the separate 10,000 backfill), and never a job Headcount Labs already has.
+    ctx.waitUntil(
+      runFreehireSync(env).then((report) => {
+        console.log('[jobora-freehire]', JSON.stringify(report))
+      }).catch((error) => {
+        console.error('[jobora-freehire] failed', error instanceof Error ? error.message : 'unknown error')
       }),
     )
   },
