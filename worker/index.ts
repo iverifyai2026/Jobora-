@@ -2,7 +2,7 @@
 import type { Env } from './supabase'
 import { handleJobs } from './jobsApi'
 import { describeClientFailure, inspectConfig, rpc } from './supabase'
-import { runFreehireSync } from './freehire'
+import { runFreehireCloseSync, runFreehireSync } from './freehire'
 import { runSync } from './sync'
 
 export { Env }
@@ -136,6 +136,16 @@ export default {
         console.log('[jobora-freehire]', JSON.stringify(report))
       }).catch((error) => {
         console.error('[jobora-freehire] failed', error instanceof Error ? error.message : 'unknown error')
+      }),
+    )
+
+    // Delist the freehire postings that closed since the last run, so the map
+    // never shows a job that is gone.
+    ctx.waitUntil(
+      runFreehireCloseSync(env).then((report) => {
+        console.log('[jobora-freehire-close]', JSON.stringify(report))
+      }).catch((error) => {
+        console.error('[jobora-freehire-close] failed', error instanceof Error ? error.message : 'unknown error')
       }),
     )
   },

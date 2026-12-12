@@ -2,9 +2,14 @@ import type { Env } from './supabase'
 import { rpc } from './supabase'
 import {
   FREEHIRE_BACKFILL_TARGET,
+  FREEHIRE_CLOSE_INTERVAL_MS,
+  FREEHIRE_CLOSE_MAX_PAGES,
+  runFreehireClosePlan,
   runFreehirePlan,
 } from '../ingest/freehireSync'
 import type {
+  FreehireCloseReport,
+  FreehireLifecycleStore,
   FreehireMode,
   FreehireReport,
   FreehireRow,
@@ -104,5 +109,72 @@ export async function runFreehireSync(
     store: store(env),
     budget: options.budget,
     maxPages: options.maxPages,
+  })
+}
+
+/**
+ * The close run: delist the freehire postings that closed since the last run.
+ *
+ * It reads freehire's change feed from the cursor in `jobora.sync_state`, and
+ * `jobora_api_freehire_close` deletes the rows, keeps a tombstone and moves the
+ * cursor in one transaction.
+ */
+function lifecycleStore(env: Env): FreehireLifecycleStore {
+  return {
+    async readCursor() {
+      const state = await rpc<{
+        cursor?: string | null
+        since?: string | null
+        mirrorSince?: string | null
+      }>(env, 'jobora_api_freehire_changes_read')
+      return {
+        cursor: typeof state?.cursor === 'string' ? state.cursor : null,
+        since: typeof state?.since === 'string' ? state.since : null,
+        mirrorSince: typeof state?.mirrorSince === 'string' ? state.mirrorSince : null,
+      }
+    },
+
+    async close(input) {
+      const result = await rpc<{ removed?: number; reopened?: number; cursor?: string | null }>(
+        env,
+        'jobora_api_freehire_close',
+        {
+          p_closed_ids: input.closedIds,
+          p_reopened_ids: input.reopenedIds,
+          p_closed_at: input.closedAt,
+          p_cursor: input.cursor,
+        },
+        // A write must not retry on its own: a timeout can mean it committed.
+        { retries: 0, timeoutMs: 30_000 },
+      )
+      return {
+        removed: Number(result?.removed ?? 0),
+        reopened: Number(result?.reopened ?? 0),
+        cursor: typeof result?.cursor === 'string' ? result.cursor : null,
+      }
+    },
+
+    async log(run) {
+      return rpc(env, 'jobora_api_freehire_log', {
+        p_kind: run.kind,
+        p_started: run.startedAt,
+        p_records: run.records,
+        p_inserted: run.inserted,
+        p_skipped: run.skipped,
+        p_reason: run.reason,
+      })
+    },
+  }
+}
+
+export async function runFreehireCloseSync(env: Env): Promise<FreehireCloseReport> {
+  const apiKey = (env.FREEHIRE_API_KEY ?? '').trim()
+  if (!apiKey) throw new Error('FREEHIRE_API_KEY is not configured')
+
+  return runFreehireClosePlan({
+    apiKey,
+    store: lifecycleStore(env),
+    maxPages: FREEHIRE_CLOSE_MAX_PAGES,
+    intervalMs: FREEHIRE_CLOSE_INTERVAL_MS,
   })
 }

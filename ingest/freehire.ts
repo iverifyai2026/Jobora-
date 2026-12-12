@@ -1,9 +1,16 @@
 import {
   FREEHIRE_BACKFILL_TARGET,
+  FREEHIRE_CLOSE_INTERVAL_MS,
+  FREEHIRE_CLOSE_MAX_PAGES,
   FREEHIRE_DAILY_LIMIT,
+  runFreehireClosePlan,
   runFreehirePlan,
 } from './freehireSync.ts'
-import type { FreehireStore, FreehireWriteInput } from './freehireSync.ts'
+import type {
+  FreehireLifecycleStore,
+  FreehireStore,
+  FreehireWriteInput,
+} from './freehireSync.ts'
 import { rpc } from '../worker/supabase.ts'
 
 /**
@@ -11,6 +18,7 @@ import { rpc } from '../worker/supabase.ts'
  *
  *   node ingest/freehire.ts backfill [--target=10000] [--pages=260]
  *   node ingest/freehire.ts daily [--limit=100] [--pages=8]
+ *   node ingest/freehire.ts close [--pages=10]
  *   node ingest/freehire.ts status
  *
  * It calls the same Supabase RPC functions the Worker's cron uses, so the
@@ -22,14 +30,16 @@ const USAGE = `Jobora ingestion (freehire)
 
   node ingest/freehire.ts backfill [--target=10000] [--pages=260]
   node ingest/freehire.ts daily [--limit=100] [--pages=8]
+  node ingest/freehire.ts close [--pages=10]
   node ingest/freehire.ts status
 
 Free jobs are stored only when the same employer and title is not already in
 the database from Headcount Labs. Priority: remote startups, other remote
-roles, then startups that are not remote.
+roles, then startups that are not remote. The close command follows the
+freehire change feed and removes the postings that closed.
 
 Environment:
-  FREEHIRE_API_KEY              required for backfill and daily
+  FREEHIRE_API_KEY              required for backfill, daily and close
   SUPABASE_URL                  project URL, or the Postgres URL it can be derived from
   SUPABASE_HTTPS_URL            explicit project URL, if SUPABASE_URL is a Postgres URL
   SUPABASE_SERVICE_ROLE_KEY     server-side key
@@ -152,6 +162,54 @@ function store(env: RpcEnv): FreehireStore {
   }
 }
 
+/** The writer the close run needs: a stored cursor and one close call. */
+function lifecycleStore(env: RpcEnv): FreehireLifecycleStore {
+  return {
+    async readCursor() {
+      const state = await rpc<{
+        cursor?: string | null
+        since?: string | null
+        mirrorSince?: string | null
+      }>(env, 'jobora_api_freehire_changes_read')
+      return {
+        cursor: typeof state?.cursor === 'string' ? state.cursor : null,
+        since: typeof state?.since === 'string' ? state.since : null,
+        mirrorSince: typeof state?.mirrorSince === 'string' ? state.mirrorSince : null,
+      }
+    },
+
+    async close(input) {
+      const result = await rpc<{ removed?: number; reopened?: number; cursor?: string | null }>(
+        env,
+        'jobora_api_freehire_close',
+        {
+          p_closed_ids: input.closedIds,
+          p_reopened_ids: input.reopenedIds,
+          p_closed_at: input.closedAt,
+          p_cursor: input.cursor,
+        },
+        { retries: 0, timeoutMs: 30_000 },
+      )
+      return {
+        removed: Number(result?.removed ?? 0),
+        reopened: Number(result?.reopened ?? 0),
+        cursor: typeof result?.cursor === 'string' ? result.cursor : null,
+      }
+    },
+
+    async log(run) {
+      return rpc(env, 'jobora_api_freehire_log', {
+        p_kind: run.kind,
+        p_started: run.startedAt,
+        p_records: run.records,
+        p_inserted: run.inserted,
+        p_skipped: run.skipped,
+        p_reason: run.reason,
+      })
+    },
+  }
+}
+
 async function printStatus(env: RpcEnv, apiKey: string): Promise<void> {
   const day = new Date().toISOString().slice(0, 10)
   const state = await rpc<{
@@ -161,6 +219,10 @@ async function printStatus(env: RpcEnv, apiKey: string): Promise<void> {
     lastRun?: Record<string, unknown> | null
   }>(env, 'jobora_api_freehire_read', { p_day: day })
   const health = await rpc<{ jobs?: number }>(env, 'jobora_api_health')
+  const changes = await rpc<{ cursor?: string | null; movedAt?: string | null }>(
+    env,
+    'jobora_api_freehire_changes_read',
+  )
 
   console.log(`jobs in database  ${Number(health?.jobs ?? 0)}`)
   console.log(`freehire today    ${Number(state?.dayInserted ?? 0)} of ${FREEHIRE_DAILY_LIMIT} (${day} UTC)`)
@@ -169,6 +231,10 @@ async function printStatus(env: RpcEnv, apiKey: string): Promise<void> {
       `${Number(state?.backfillTarget ?? FREEHIRE_BACKFILL_TARGET)}`,
   )
   console.log(`api key           ${apiKey ? 'set' : 'not set'}`)
+  console.log(
+    `close cursor      ${typeof changes?.cursor === 'string' && changes.cursor ? 'stored' : 'not started'}` +
+      (typeof changes?.movedAt === 'string' && changes.movedAt ? ` (moved ${changes.movedAt})` : ''),
+  )
   const last = state?.lastRun
   if (last) console.log(`last run          ${JSON.stringify(last)}`)
 }
@@ -189,7 +255,7 @@ async function main(): Promise<void> {
     return
   }
 
-  if (command !== 'backfill' && command !== 'daily') {
+  if (command !== 'backfill' && command !== 'daily' && command !== 'close') {
     console.error(`Unknown command "${command}".\n`)
     console.log(USAGE)
     process.exitCode = 2
@@ -206,6 +272,22 @@ async function main(): Promise<void> {
   const pages = positive(flagValue(rest, 'pages'), 0)
   const limitFlag = positive(flagValue(rest, 'limit'), 0)
   const targetFlag = positive(flagValue(rest, 'target'), 0)
+
+  if (command === 'close') {
+    const closed = await runFreehireClosePlan({
+      apiKey,
+      store: lifecycleStore(env),
+      maxPages: pages || FREEHIRE_CLOSE_MAX_PAGES,
+      intervalMs: FREEHIRE_CLOSE_INTERVAL_MS,
+      sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+    })
+    console.log(
+      `close: ${closed.stoppedReason} · ${closed.removed} removed · ${closed.closed} closed · ` +
+        `${closed.reopened} reopened · ${closed.changes} changes from ${closed.pages} pages`,
+    )
+    return
+  }
+
   const mode = command === 'backfill' ? 'backfill' : 'daily'
 
   const report = await runFreehirePlan({

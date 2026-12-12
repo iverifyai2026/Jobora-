@@ -173,8 +173,26 @@ invocation can make:
 ```bash
 npm run freehire -- backfill --target=10000   # first load, resumable
 npm run freehire -- daily                     # top up the day's 100
+npm run freehire -- close                     # delist the postings that closed
 npm run freehire -- status                    # counters and the last run
 ```
+
+### Closed jobs leave the map
+
+The freehire search returns open postings only, so a listing that closes
+stops appearing. `close` makes the stored copy follow: it reads
+`GET /jobs/changes` from the cursor in `jobora.sync_state` (`freehire.changes`),
+and `jobora_api_freehire_close` deletes the closed rows, writes a tombstone so
+a replay cannot restore them, and moves the cursor in one transaction. A posting
+that reopens clears its tombstone, so the daily run can store it again. The
+Worker runs this on every cron tick, next to the daily 100.
+
+### Headcount Labs cannot add a freehire job twice
+
+The rule works in both directions. The freehire write function skips a job that
+Headcount Labs already stored, and a `before insert` trigger on `jobora.jobs`
+drops a Headcount row whose normalized employer and title already exist from
+freehire. The pair can therefore never show twice on the map.
 
 `backfill` is resumable: if it stops at the page cap, run it again. The
 counters live in `jobora.sync_state` (`freehire.day`, `freehire.backfill`), so
@@ -186,9 +204,11 @@ it names no city (most remote roles). The map therefore places it by a real
 place and never by a guess. A row whose country has no stored position stays
 unmapped, like the Headcount rows without a posting position.
 
-Apply `supabase/freehire.sql` once (SQL editor or migration tool). It adds the
-`source` column, the employer+title index and the five `jobora_api_freehire_*`
-functions. Then add the key to the Worker:
+Apply `supabase/freehire.sql` and then `supabase/freehire-lifecycle.sql` once
+(SQL editor or migration tool). The first adds the `source` column, the
+employer+title index and the five `jobora_api_freehire_*` functions; the second
+adds the close function, the change cursor read and the duplicate trigger. Then
+add the key to the Worker:
 
 ```bash
 npx wrangler secret put FREEHIRE_API_KEY

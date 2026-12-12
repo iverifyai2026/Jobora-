@@ -24,6 +24,15 @@ export const FREEHIRE_BACKFILL_TARGET = 10_000
 /** freehire refuses `offset + limit` above this, so it bounds one pass. */
 export const FREEHIRE_DEEP_PAGE_LIMIT = 10_000
 export const FREEHIRE_PAGE_SIZE = 100
+/** The change feed pages at 100 changes; one run reads at most this many pages. */
+export const FREEHIRE_CHANGES_PAGE_SIZE = 100
+// freehire records about 10,000 changes an hour (most of them reopenings), so
+// one cron tick must be able to read about a day of them to stay caught up.
+export const FREEHIRE_CLOSE_MAX_PAGES = 900
+// 4 requests a second, under the feed's 300-a-minute limit.
+export const FREEHIRE_CLOSE_INTERVAL_MS = 250
+/** How far back a first change-feed read starts when no cursor is stored. */
+export const FREEHIRE_CHANGE_SEED_HOURS = 24
 
 export type FreehireTier = { name: string; query: string }
 
@@ -116,6 +125,59 @@ export type FreehireStore = {
 }
 
 export type FreehireMode = 'daily' | 'backfill'
+
+/** One transition of a posting, as freehire's change feed reports it. */
+export type FreehireChange = {
+  public_slug?: string | null
+  seq?: number | null
+  kind?: string | null
+  at?: string | null
+  closed_reason?: string | null
+}
+
+export type FreehireChangesPage = {
+  changes: FreehireChange[]
+  nextCursor: string | null
+  hasMore: boolean
+  availableSince: string | null
+}
+
+export type FreehireChangeCursor = {
+  cursor: string | null
+  since: string | null
+  /** When the oldest stored freehire row was fetched: the start of the copy. */
+  mirrorSince: string | null
+}
+
+export type FreehireCloseInput = {
+  closedIds: string[]
+  reopenedIds: string[]
+  closedAt: string
+  cursor: string
+}
+
+export type FreehireCloseResult = {
+  removed: number
+  reopened: number
+  cursor: string | null
+}
+
+/** The writer the close run needs: a stored cursor and one close call. */
+export type FreehireLifecycleStore = {
+  readCursor(): Promise<FreehireChangeCursor>
+  close(input: FreehireCloseInput): Promise<FreehireCloseResult>
+  log(run: FreehireRunLog): Promise<unknown>
+}
+
+export type FreehireCloseReport = {
+  pages: number
+  changes: number
+  closed: number
+  reopened: number
+  removed: number
+  stoppedReason: string
+  cursor: string | null
+}
 
 export type FreehireReport = {
   mode: FreehireMode
@@ -401,5 +463,193 @@ export async function runFreehirePlan(options: {
       })
       .catch(() => undefined)
     await options.store.unlock(owner).catch(() => undefined)
+  }
+}
+
+/**
+ * One page of the change feed: every opening, closing and reopening of a
+ * posting, oldest first. Pass `cursor` after the first call; `since` only picks
+ * the starting point.
+ */
+export async function fetchFreehireChanges(options: {
+  apiKey: string
+  since?: string
+  cursor?: string
+  limit?: number
+  fetchImpl?: typeof fetch
+  sleep?: (ms: number) => Promise<void>
+}): Promise<FreehireChangesPage> {
+  const limit = options.limit ?? FREEHIRE_CHANGES_PAGE_SIZE
+  const wait = options.sleep ?? sleep
+  const doFetch = options.fetchImpl ?? fetch
+  const url = new URL(`${FREEHIRE_BASE_URL}/jobs/changes`)
+  if (options.cursor) url.searchParams.set('cursor', options.cursor)
+  else if (options.since) url.searchParams.set('since', options.since)
+  url.searchParams.set('limit', String(limit))
+
+  let lastError: unknown = null
+  for (let attempt = 0; attempt <= MAX_RETRIES; attempt += 1) {
+    if (attempt > 0) await wait(1_500 * attempt)
+
+    let response: Response
+    try {
+      response = await doFetch(url, {
+        headers: {
+          authorization: `Bearer ${options.apiKey}`,
+          accept: 'application/json',
+        },
+      })
+    } catch (error) {
+      lastError = error
+      continue
+    }
+
+    if (response.ok) {
+      const body = (await response.json()) as {
+        data?: FreehireChange[]
+        meta?: { next_cursor?: string; has_more?: boolean; available_since?: string }
+      }
+      return {
+        changes: Array.isArray(body.data) ? body.data : [],
+        nextCursor: clean(body.meta?.next_cursor),
+        hasMore: body.meta?.has_more === true,
+        availableSince: clean(body.meta?.available_since),
+      }
+    }
+
+    if (response.status === 401 || response.status === 403) {
+      throw new Error('The freehire API key was rejected. Check the FREEHIRE_API_KEY secret.')
+    }
+
+    if (response.status === 429 || response.status === 503 || response.status === 504) {
+      const retryAfter = Number(response.headers.get('retry-after') ?? '0')
+      lastError = new Error(`freehire answered ${response.status}`)
+      if (Number.isFinite(retryAfter) && retryAfter > 0) await wait(retryAfter * 1_000)
+      continue
+    }
+
+    const text = (await response.text().catch(() => '')).slice(0, 200)
+    throw new Error(`freehire request failed: ${response.status} ${text}`)
+  }
+
+  if (lastError instanceof Error) throw lastError
+  throw new Error('freehire request failed')
+}
+
+/**
+ * Delist the freehire postings that closed.
+ *
+ * It walks the change feed from the stored cursor and passes the closed slugs
+ * to the store, which deletes the rows and keeps a tombstone. `opened` and
+ * `reopened` changes clear a tombstone, so the daily scan can store the posting
+ * again. When see a posting several times in one walk, the change with the
+ * highest `seq` wins, as freehire's own rule says.
+ */
+export async function runFreehireClosePlan(options: {
+  apiKey: string
+  store: FreehireLifecycleStore
+  maxPages?: number
+  now?: Date
+  intervalMs?: number
+  sleep?: (ms: number) => Promise<void>
+}): Promise<FreehireCloseReport> {
+  const now = options.now ?? new Date()
+  const startedAt = now.toISOString()
+  const wait = options.sleep ?? sleep
+  const interval = options.intervalMs ?? FREEHIRE_CLOSE_INTERVAL_MS
+  const maxPages = options.maxPages ?? FREEHIRE_CLOSE_MAX_PAGES
+
+  const report: FreehireCloseReport = {
+    pages: 0,
+    changes: 0,
+    closed: 0,
+    reopened: 0,
+    removed: 0,
+    stoppedReason: 'caught-up',
+    cursor: null,
+  }
+
+  // Highest `seq` per posting across the whole walk.
+  const seen = new Map<string, { kind: string; seq: number }>()
+
+  try {
+    const state = await options.store.readCursor()
+    let cursor = state.cursor
+    // A first walk starts when the copy started, not earlier: no stored row is
+    // older than that, so an older change cannot affect the map.
+    const since =
+      state.since ??
+      state.mirrorSince ??
+      new Date(now.getTime() - FREEHIRE_CHANGE_SEED_HOURS * 3_600_000).toISOString()
+
+    for (;;) {
+      if (report.pages >= maxPages) {
+        report.stoppedReason = 'page-cap'
+        break
+      }
+
+      await wait(interval)
+      const page = await fetchFreehireChanges({
+        apiKey: options.apiKey,
+        since: cursor ? undefined : since,
+        cursor: cursor ?? undefined,
+        limit: FREEHIRE_CHANGES_PAGE_SIZE,
+      })
+      report.pages += 1
+      report.changes += page.changes.length
+
+      for (const change of page.changes) {
+        const slug = clean(change.public_slug)
+        const kind = clean(change.kind)
+        if (!slug || !kind) continue
+        const seq = Number(change.seq ?? 0)
+        const kept = seen.get(slug)
+        if (!kept || seq >= kept.seq) seen.set(slug, { kind, seq: Number.isFinite(seq) ? seq : 0 })
+      }
+
+      if (page.nextCursor) cursor = page.nextCursor
+      if (!page.hasMore) break
+      if (page.changes.length === 0) break
+    }
+
+    report.cursor = cursor
+
+    const closedIds: string[] = []
+    const reopenedIds: string[] = []
+    for (const [slug, change] of seen) {
+      const jobId = `freehire:${slug}`
+      if (change.kind === 'closed') closedIds.push(jobId)
+      else reopenedIds.push(jobId)
+    }
+    report.closed = closedIds.length
+    report.reopened = reopenedIds.length
+
+    if (cursor && (closedIds.length > 0 || reopenedIds.length > 0 || report.pages > 0)) {
+      const written = await options.store.close({
+        closedIds,
+        reopenedIds,
+        closedAt: startedAt,
+        cursor,
+      })
+      report.removed = written.removed
+      if (written.cursor) report.cursor = written.cursor
+    }
+
+    return report
+  } catch (error) {
+    // A failed walk must say so in the run history, not look like a quiet run.
+    report.stoppedReason = 'failed'
+    throw error
+  } finally {
+    await options.store
+      .log({
+        kind: 'freehire-close',
+        startedAt,
+        records: report.changes,
+        inserted: report.removed,
+        skipped: 0,
+        reason: report.stoppedReason,
+      })
+      .catch(() => undefined)
   }
 }
