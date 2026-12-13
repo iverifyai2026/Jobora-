@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import CityJobsPanel from './components/CityJobsPanel'
 import FilterBar from './components/FilterBar'
+import JobListView from './components/JobListView'
 import JobPreview from './components/JobPreview'
 import MapView from './components/MapView'
 import TopBar from './components/TopBar'
@@ -20,13 +21,33 @@ import type { Filters } from './lib/filters'
 import { cityKey } from './lib/cityCards'
 import { isEnglishListing } from './lib/language'
 import type { CityGroup } from './lib/cityCards'
-import { jobRepository } from './lib/jobsRepository'
+import { JOB_LIST_LIMIT, jobRepository } from './lib/jobsRepository'
 import type { JobPage, JobViewport } from './lib/jobsRepository'
 import { readPendingJob, savePendingJob } from './lib/pendingJob'
 import { useRouter } from './lib/router'
 import { useDayNightTheme } from './lib/theme'
 
 type Focus = { lat: number; lng: number; zoom: number; nonce: number }
+
+function ListIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true">
+      <path d="M8 6h12M8 12h12M8 18h12" />
+      <circle cx="4" cy="6" r="1" fill="currentColor" stroke="none" />
+      <circle cx="4" cy="12" r="1" fill="currentColor" stroke="none" />
+      <circle cx="4" cy="18" r="1" fill="currentColor" stroke="none" />
+    </svg>
+  )
+}
+
+function GlobeIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9" aria-hidden="true">
+      <circle cx="12" cy="12" r="9" />
+      <path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3Z" />
+    </svg>
+  )
+}
 
 export default function MapScreen() {
   const theme = useDayNightTheme()
@@ -46,6 +67,16 @@ export default function MapScreen() {
   const [selectedJob, setSelectedJob] = useState<Job | null>(null)
   const [openCity, setOpenCity] = useState<CityGroup | null>(null)
   const [focus, setFocus] = useState<Focus | null>(null)
+  // The list view replaces the globe. The filter card stays above it, and the
+  // list reaches roles that have no coordinates for the globe to draw.
+  const [listOpen, setListOpen] = useState(false)
+  const [listPage, setListPage] = useState<JobPage | null>(null)
+  const [listLoading, setListLoading] = useState(false)
+  const [listError, setListError] = useState<string | null>(null)
+  const stageRef = useRef<HTMLDivElement>(null)
+  // Distance from the top of the stage to the bottom of the filter card: the
+  // toggle and the list start below the card, wherever it wraps.
+  const [barBottom, setBarBottom] = useState(76)
 
   useEffect(() => {
     if (!viewport) return
@@ -75,6 +106,59 @@ export default function MapScreen() {
     }
   }, [viewport, filters])
 
+  // The list asks for the newest matches anywhere, with or without
+  // coordinates. It runs only while the list is open, so the globe never pays
+  // for it.
+  useEffect(() => {
+    if (!listOpen) return
+    const controller = new AbortController()
+    let cancelled = false
+    setListLoading(true)
+    setListError(null)
+    setListPage(null)
+
+    jobRepository
+      .list(filters, controller.signal)
+      .then((result) => {
+        if (cancelled) return
+        setListPage(result)
+        setListLoading(false)
+      })
+      .catch((reason: unknown) => {
+        if (cancelled) return
+        if (reason instanceof DOMException && reason.name === 'AbortError') return
+        console.error('[jobora] job list failed', reason)
+        setListError('Could not load the list. Try again in a moment.')
+        setListLoading(false)
+      })
+
+    return () => {
+      cancelled = true
+      controller.abort()
+    }
+  }, [listOpen, filters])
+
+  // The filter card wraps to more rows on a narrow screen or with a long filter
+  // name, so its height is measured instead of assumed. The toggle and the list
+  // start below it wherever it ends.
+  useEffect(() => {
+    const stage = stageRef.current
+    const bar = stage?.querySelector<HTMLElement>('.filterbar')
+    if (!stage || !bar) return
+    const measure = () => {
+      const offset = bar.getBoundingClientRect().bottom - stage.getBoundingClientRect().top
+      setBarBottom(Math.max(0, Math.round(offset + 10)))
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(bar)
+    window.addEventListener('resize', measure)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', measure)
+    }
+  }, [])
+
   // A visitor who signed up from a job sees that same job open again, with its
   // company details and application link now unlocked.
   useEffect(() => {
@@ -85,6 +169,11 @@ export default function MapScreen() {
 
   // The map speaks English: listings written in another script stay out of it.
   const jobs = useMemo(() => (page?.jobs ?? []).filter(isEnglishListing), [page])
+  const listJobs = useMemo(() => (listPage?.jobs ?? []).filter(isEnglishListing), [listPage])
+
+  // The badge says how many roles the list holds: the loaded rows, or the
+  // filters' match count capped at the list size while the list is closed.
+  const listCount = listPage ? listJobs.length : Math.min(page?.total ?? 0, JOB_LIST_LIMIT)
 
   const citiesInView = useMemo(() => new Set(jobs.map((job) => job.cityId)).size, [jobs])
   const companiesInView = useMemo(() => new Set(jobs.map((job) => job.company)).size, [jobs])
@@ -126,6 +215,14 @@ export default function MapScreen() {
     setSelectedJob(null)
   }
 
+  // One control swaps the globe for the list and back. Both views read the same
+  // filters, so the card above stays in place.
+  const toggleList = () => {
+    setOpenCity(null)
+    setSelectedJob(null)
+    setListOpen((prev) => !prev)
+  }
+
   const goToCity = (id: string) => {
     const city = CITIES.find((entry) => entry.id === id)
     if (!city) return
@@ -152,7 +249,9 @@ export default function MapScreen() {
         openRoles={jobs.length}
       />
 
-      <div className="stage">
+      <div className="stage" ref={stageRef}>
+        {/* The globe stays mounted, so returning to it keeps the same view. */}
+        <div className={`map-under${listOpen ? ' is-hidden' : ''}`} aria-hidden={listOpen}>
         <MapView
           jobs={jobs}
           selectedJobId={selectedJob?.id ?? null}
@@ -166,6 +265,7 @@ export default function MapScreen() {
           loading={loading}
           theme={theme}
         />
+        </div>
 
         {/* The card sits over the map with no fill, so the map shows behind it. */}
         <FilterBar
@@ -182,6 +282,37 @@ export default function MapScreen() {
           acceleratorOptions={ACCELERATOR_OPTIONS}
           industryOptions={INDUSTRY_OPTIONS}
         />
+
+        <button
+          type="button"
+          className={`list-toggle${listOpen ? ' is-open' : ''}`}
+          style={{ top: barBottom }}
+          onClick={toggleList}
+          aria-expanded={listOpen}
+          aria-controls="job-list-view"
+          aria-label={
+            listOpen
+              ? 'Close the job list and show the globe'
+              : `Open the job list with ${formatNumber(listCount)} roles`
+          }
+        >
+          {listOpen ? <GlobeIcon /> : <ListIcon />}
+          <span className="list-toggle-label">{listOpen ? 'Map view' : 'List view'}</span>
+          {!listOpen && listCount > 0 && <span className="list-toggle-badge">{formatNumber(listCount)}</span>}
+        </button>
+
+        {listOpen && (
+          <JobListView
+            jobs={listJobs}
+            loading={listLoading}
+            error={listError}
+            total={listPage?.total ?? page?.total ?? 0}
+            unmapped={listPage?.unresolvedCount ?? page?.unresolvedCount ?? 0}
+            unlocked={Boolean(session)}
+            onRequireAuth={requireAccount}
+            style={{ paddingTop: barBottom }}
+          />
+        )}
 
         <div className="data-note">
           <span className="data-dot" />

@@ -250,11 +250,16 @@ npm run api     # http://0.0.0.0:8787
 | --- | --- |
 | `GET /health` | Stored jobs, how many have coordinates, database path |
 | `GET /jobs?bbox=w,s,e,n&zoom=&limit=` | Jobs inside the viewport (`limit` ≤ 5000, default 2500) |
+| `GET /jobs?list=true&limit=` | Newest matches anywhere, with or without coordinates (`limit` ≤ 300) |
 
 `/jobs` also accepts `q`, `country`, `role`, `workType`, `employmentType` and
 `hiringNow=true`. It returns `{ jobs, total, unresolvedCount }`, where `total` counts every
 match for the filters (inside or outside the viewport) and `unresolvedCount` counts matches
 with no coordinates.
+
+The list view on the map asks with `list=true`: the globe can only draw a role that has
+coordinates, so the list takes every match and shows the unmapped ones too. The Worker
+answers it with `jobora_api_job_list`, which `supabase/jobs-list.sql` creates.
 
 The dev server proxies `/api` to it, so `npm run dev` + `npm run api` shows live jobs with
 no configuration. `VITE_JOBORA_API_URL` overrides the target (set it to `demo` to run on

@@ -39,9 +39,20 @@ export type JobPage = {
   fromCache: boolean
 }
 
+/**
+ * How many roles the list view holds. Three hundred is enough to browse and
+ * small enough to arrive in one answer.
+ */
+export const JOB_LIST_LIMIT = 300
+
 export interface JobRepository {
   readonly source: JobPage['source']
   query(viewport: JobViewport, filters: Filters, signal?: AbortSignal): Promise<JobPage>
+  /**
+   * The newest matches for the filters, from everywhere and with or without
+   * coordinates. The list view uses it in place of the globe.
+   */
+  list(filters: Filters, signal?: AbortSignal): Promise<JobPage>
 }
 
 /* ------------------------------------------------------------------ *
@@ -149,6 +160,33 @@ class DemoJobRepository implements JobRepository {
     }
     return page
   }
+
+  async list(filters: Filters, signal?: AbortSignal): Promise<JobPage> {
+    await new Promise<void>((resolve) => {
+      const timer = setTimeout(resolve, SIMULATED_LATENCY_MS)
+      signal?.addEventListener('abort', () => {
+        clearTimeout(timer)
+        resolve()
+      }, { once: true })
+    })
+    if (signal?.aborted) throw new DOMException('Aborted', 'AbortError')
+
+    const matched = DEMO_JOBS.filter((job) => matchesJob(job, filters))
+    const jobs = [...matched]
+      .sort(
+        (a, b) =>
+          (a.postedDaysAgo ?? 999) - (b.postedDaysAgo ?? 999) || a.title.localeCompare(b.title),
+      )
+      .slice(0, JOB_LIST_LIMIT)
+
+    return {
+      jobs,
+      total: matched.length,
+      unresolvedCount: matched.filter((job) => job.lat === null || job.lng === null).length,
+      source: 'demo',
+      fromCache: false,
+    }
+  }
 }
 
 type ApiResponse = {
@@ -206,14 +244,14 @@ export function createHttpJobRepository(baseUrl: string): JobRepository {
   // render and the camera's first move); they share one network request.
   const pending = new Map<string, Promise<JobPage>>()
 
-  async function fetchPage(query: string): Promise<JobPage> {
+  async function fetchPage(query: string, keepUnmapped = false): Promise<JobPage> {
     const response = await fetch(`${root}/jobs?${query}`, { headers: { accept: 'application/json' } })
     if (!response.ok) throw new Error(`Job API responded with ${response.status}`)
 
     const data = (await response.json()) as ApiResponse
     const jobs = Array.isArray(data.jobs) ? data.jobs : []
     const page: JobPage = {
-      jobs: jobs.filter((job) => job.lat !== null && job.lng !== null),
+      jobs: keepUnmapped ? jobs : jobs.filter((job) => job.lat !== null && job.lng !== null),
       total: data.total ?? jobs.length,
       unresolvedCount: data.unresolvedCount ?? jobs.filter((job) => job.lat === null).length,
       source: 'database',
@@ -227,43 +265,57 @@ export function createHttpJobRepository(baseUrl: string): JobRepository {
     return page
   }
 
+  /** Filters travel as query values; the Worker reads them by name. */
+  function filterParams(filters: Filters): URLSearchParams {
+    const params = new URLSearchParams()
+    for (const [key, value] of Object.entries(filters)) {
+      if (typeof value === 'string' && value.trim()) params.set(key, value.trim())
+      else if (value === true) params.set(key, 'true')
+    }
+    return params
+  }
+
+  async function pageFor(query: string, keepUnmapped: boolean, signal?: AbortSignal): Promise<JobPage> {
+    const cached = cache.get(query)
+    if (cached) {
+      cache.delete(query)
+      cache.set(query, cached)
+      return { ...cached, fromCache: true }
+    }
+
+    let request = pending.get(query)
+    if (!request) {
+      request = fetchPage(query, keepUnmapped)
+      pending.set(query, request)
+      void request.finally(() => pending.delete(query)).catch(() => {})
+    }
+
+    const page = await request
+    // A shared answer can outlive the caller that gave up on it.
+    if (signal?.aborted) throw new DOMException('Aborted', 'AbortError')
+    return { ...page }
+  }
+
   return {
     source: 'database',
+    async list(filters, signal) {
+      const params = filterParams(filters)
+      params.set('list', 'true')
+      params.set('limit', String(JOB_LIST_LIMIT))
+      return pageFor(params.toString(), true, signal)
+    },
     async query(viewport, filters, signal) {
       // Below zoom 3 the whole globe is in frame, so one world answer serves
       // every rotation and zoom-out: spinning the globe refetches nothing.
       const isWorld = viewport.zoom < 3
       const zoom = isWorld ? 2 : Math.round(viewport.zoom)
       const box = isWorld ? WORLD : snapBounds(viewport.bounds, viewport.zoom)
-      const params = new URLSearchParams({
-        bbox: [box.west, box.south, box.east, box.north].map((n) => n.toFixed(2)).join(','),
-        zoom: String(zoom),
-        limit: String(limitForZoom(zoom)),
-      })
-      for (const [key, value] of Object.entries(filters)) {
-        if (typeof value === 'string' && value.trim()) params.set(key, value.trim())
-        else if (value === true) params.set(key, 'true')
-      }
+      const params = filterParams(filters)
+      params.set('bbox', [box.west, box.south, box.east, box.north].map((n) => n.toFixed(2)).join(','))
+      params.set('zoom', String(zoom))
+      params.set('limit', String(limitForZoom(zoom)))
 
-      const query = params.toString()
-      const cached = cache.get(query)
-      if (cached) {
-        cache.delete(query)
-        cache.set(query, cached)
-        return { ...cached, fromCache: true }
-      }
-
-      let request = pending.get(query)
-      if (!request) {
-        request = fetchPage(query)
-        pending.set(query, request)
-        void request.finally(() => pending.delete(query)).catch(() => {})
-      }
-
-      const page = await request
-      // A shared answer can outlive the caller that gave up on it.
-      if (signal?.aborted) throw new DOMException('Aborted', 'AbortError')
-      return { ...page }
+      return pageFor(params.toString(), false, signal)
     },
   }
 }

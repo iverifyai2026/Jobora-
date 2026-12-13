@@ -152,7 +152,10 @@ export async function handleJobs(request: Request, env: Env): Promise<JobsResult
     return { status: 200, body: { jobs: [], total: 0, unresolvedCount: 0 } }
   }
 
-  const rawBox = url.searchParams.get('bbox')
+  // The list view asks for the newest roles anywhere, with or without
+  // coordinates, so the map window does not apply and no bbox is read.
+  const listMode = url.searchParams.get('list') === 'true'
+  const rawBox = listMode ? null : url.searchParams.get('bbox')
   const filters: Record<string, string> = {}
   if (q) filters.q = `%${q}%`
   if (role) filters.role = role
@@ -183,10 +186,16 @@ export async function handleJobs(request: Request, env: Env): Promise<JobsResult
     filters.country = code
   }
 
-  const requested = Number(url.searchParams.get('limit') ?? 2500)
-  const limit = Number.isFinite(requested) && requested > 0 ? Math.min(5000, Math.floor(requested)) : 2500
+  const fallback = listMode ? 300 : 2500
+  const cap = listMode ? 300 : 5000
+  const requested = Number(url.searchParams.get('limit') ?? fallback)
+  const limit = Number.isFinite(requested) && requested > 0 ? Math.min(cap, Math.floor(requested)) : fallback
 
-  const result = await rpc<JobsRpcResult>(env, 'jobora_api_jobs', { p_filters: filters, p_limit: limit })
+  // Both functions return the same row shape; only the window differs.
+  const result = await rpc<JobsRpcResult>(env, listMode ? 'jobora_api_job_list' : 'jobora_api_jobs', {
+    p_filters: filters,
+    p_limit: limit,
+  })
   const rows = Array.isArray(result?.jobs) ? result.jobs : []
   const jobs = rows.map((row) => mapRow(row))
 
