@@ -2373,6 +2373,60 @@ button {
   background: var(--accent-hover);
 }
 
+.city-jobs {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  margin-top: 6px;
+}
+
+.site-article-link {
+  text-decoration: none;
+  color: inherit;
+  transition: border-color 0.15s ease;
+}
+
+.site-article-link:hover {
+  border-color: var(--accent-border-soft);
+}
+
+.site-article-post {
+  width: 100%;
+}
+
+.site-page-cities {
+  width: 100%;
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.site-page-cities h2 {
+  margin: 0 0 10px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.site-page-cities ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13.5px;
+}
+
+.site-page-cities a {
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.site-page-cities a:hover {
+  color: var(--accent-text);
+}
+
 /* ---------- dashboard ---------- */
 
 .dash {

@@ -10,6 +10,7 @@
  * The page text sits inside #root. React clears it when the app mounts, so a
  * visitor with JavaScript sees the app and a crawler sees the words.
  */
+import { CITY_PAGES } from '../src/lib/cityPages'
 import {
   PATH_ALIASES,
   SITE_EMAIL,
@@ -21,6 +22,8 @@ import {
   pageForPath,
 } from '../src/lib/seoPages'
 import type { SitePageContent } from '../src/lib/seoPages'
+import { blogPostLinks, listPublishedBlogPosts } from './articles'
+import { escapeHtml } from './html'
 import type { Env } from './supabase'
 
 /** Pages behind an account. They are never indexed. */
@@ -38,25 +41,17 @@ function isPrivate(path: string): boolean {
   return PRIVATE_PATHS.has(path) || path.startsWith('/auth/')
 }
 
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-}
-
 function canonicalUrl(page: SitePageContent): string {
   return `${SITE_ORIGIN}${page.path}`
 }
 
 /** One JSON-LD block: who runs the site, what it is, and the page itself. */
-function structuredData(page: SitePageContent): string {
+function structuredData(page: SitePageContent): unknown {
   const canonical = canonicalUrl(page)
   const website = `${SITE_ORIGIN}/#website`
   const organisation = `${SITE_ORIGIN}/#organisation`
 
-  return JSON.stringify({
+  return {
     '@context': 'https://schema.org',
     '@graph': [
       {
@@ -92,35 +87,7 @@ function structuredData(page: SitePageContent): string {
         isPartOf: { '@id': website },
       },
     ],
-  })
-}
-
-function metaTags(page: SitePageContent): string {
-  const canonical = canonicalUrl(page)
-  const image = `${SITE_ORIGIN}/og.png`
-  const robots = page.index ? 'index, follow, max-image-preview:large' : 'noindex, follow'
-  const title = escapeHtml(page.metaTitle)
-  const description = escapeHtml(page.metaDescription)
-
-  return [
-    `<link rel="canonical" href="${canonical}" />`,
-    `<meta name="robots" content="${robots}" />`,
-    `<meta property="og:type" content="website" />`,
-    `<meta property="og:site_name" content="${SITE_NAME}" />`,
-    `<meta property="og:locale" content="en_GB" />`,
-    `<meta property="og:title" content="${title}" />`,
-    `<meta property="og:description" content="${description}" />`,
-    `<meta property="og:url" content="${canonical}" />`,
-    `<meta property="og:image" content="${image}" />`,
-    `<meta property="og:image:width" content="1392" />`,
-    `<meta property="og:image:height" content="752" />`,
-    `<meta property="og:image:alt" content="The Jobora job map: open roles on a world map." />`,
-    `<meta name="twitter:card" content="summary_large_image" />`,
-    `<meta name="twitter:title" content="${title}" />`,
-    `<meta name="twitter:description" content="${description}" />`,
-    `<meta name="twitter:image" content="${image}" />`,
-    `<script type="application/ld+json">${structuredData(page)}</script>`,
-  ].join('\n    ')
+  }
 }
 
 /** The plain page a crawler reads: brand, menu, heading, text and links. */
@@ -151,22 +118,81 @@ function fallbackBody(page: SitePageContent): string {
 </div>`
 }
 
-/** Fill the shell from `dist/index.html` with this page's head and text. */
-function injectPage(template: string, page: SitePageContent): string {
-  return template
-    .replace(/<title>[\s\S]*?<\/title>/, `<title>${escapeHtml(page.metaTitle)}</title>`)
-    .replace(
-      /<meta\s+name="description"[\s\S]*?>/,
-      `<meta name="description" content="${escapeHtml(page.metaDescription)}" />`,
-    )
-    .replace('</head>', `  ${metaTags(page)}\n  </head>`)
-    .replace('<div id="root"></div>', `<div id="root">${fallbackBody(page)}</div>`)
+/** Everything a page needs to fill the shell. */
+export type DocumentHead = {
+  path: string
+  metaTitle: string
+  metaDescription: string
+  index: boolean
+  /** A JSON-LD object. The city and blog pages bring their own. */
+  jsonLd?: unknown
+  /** The page text inside #root. */
+  body: string
+  ogType?: 'website' | 'article'
 }
 
-const HTML_HEADERS = {
+function headTags(head: DocumentHead): string {
+  const canonical = `${SITE_ORIGIN}${head.path}`
+  const image = `${SITE_ORIGIN}/og.png`
+  const robots = head.index ? 'index, follow, max-image-preview:large' : 'noindex, follow'
+  const title = escapeHtml(head.metaTitle)
+  const description = escapeHtml(head.metaDescription)
+
+  const tags = [
+    `<link rel="canonical" href="${canonical}" />`,
+    `<meta name="robots" content="${robots}" />`,
+    `<meta property="og:type" content="${head.ogType ?? 'website'}" />`,
+    `<meta property="og:site_name" content="${SITE_NAME}" />`,
+    `<meta property="og:locale" content="en_GB" />`,
+    `<meta property="og:title" content="${title}" />`,
+    `<meta property="og:description" content="${description}" />`,
+    `<meta property="og:url" content="${canonical}" />`,
+    `<meta property="og:image" content="${image}" />`,
+    `<meta property="og:image:width" content="1392" />`,
+    `<meta property="og:image:height" content="752" />`,
+    `<meta property="og:image:alt" content="The Jobora job map: open roles on a world map." />`,
+    `<meta name="twitter:card" content="summary_large_image" />`,
+    `<meta name="twitter:title" content="${title}" />`,
+    `<meta name="twitter:description" content="${description}" />`,
+    `<meta name="twitter:image" content="${image}" />`,
+  ]
+
+  if (head.jsonLd) {
+    // A "</script>" inside a title must not close the block early.
+    const json = JSON.stringify(head.jsonLd).replace(/</g, '\\u003c')
+    tags.push(`<script type="application/ld+json">${json}</script>`)
+  }
+
+  return tags.join('\n    ')
+}
+
+/** Fill the shell from `dist/index.html` with this page's head and text. */
+export function renderDocument(template: string, head: DocumentHead): string {
+  return template
+    .replace(/<title>[\s\S]*?<\/title>/, `<title>${escapeHtml(head.metaTitle)}</title>`)
+    .replace(
+      /<meta\s+name="description"[\s\S]*?>/,
+      `<meta name="description" content="${escapeHtml(head.metaDescription)}" />`,
+    )
+    .replace('</head>', `  ${headTags(head)}\n  </head>`)
+    .replace('<div id="root"></div>', `<div id="root">${head.body}</div>`)
+}
+
+/** The built shell, or null when the asset is missing. */
+export async function readShell(request: Request, env: Env): Promise<string | null> {
+  const asset = await env.ASSETS.fetch(
+    new Request(new URL('/index.html', request.url).toString(), { method: 'GET' }),
+  )
+  if (!asset.ok) return null
+  return asset.text()
+}
+
+export const HTML_HEADERS = {
   'content-type': 'text/html; charset=utf-8',
   'cache-control': 'public, max-age=0, must-revalidate',
 }
+
+export { notFoundPage, htmlResponse }
 
 function notFoundPage(request: Request): Response {
   const body = `<!doctype html>
@@ -198,6 +224,11 @@ function notFoundPage(request: Request): Response {
   })
 }
 
+/** A rendered page as a response, with the shell's HTML headers. */
+function htmlResponse(request: Request, html: string): Response {
+  return new Response(request.method === 'HEAD' ? null : html, { status: 200, headers: HTML_HEADERS })
+}
+
 /** Answer a page request, or null when the path is not a page. */
 export async function handlePage(request: Request, env: Env): Promise<Response | null> {
   const url = new URL(request.url)
@@ -222,13 +253,25 @@ export async function handlePage(request: Request, env: Env): Promise<Response |
     return notFoundPage(request)
   }
 
-  const asset = await env.ASSETS.fetch(
-    new Request(new URL('/index.html', url).toString(), { method: 'GET' }),
-  )
-  if (!asset.ok) return asset
+  const template = await readShell(request, env)
+  if (!template) return notFoundPage(request)
 
-  const html = injectPage(await asset.text(), page)
-  return new Response(request.method === 'HEAD' ? null : html, { status: 200, headers: HTML_HEADERS })
+  // The blog page carries its posts as links, so a crawler that never runs
+  // JavaScript can still reach every post.
+  let extra = ''
+  if (page.key === 'blog') {
+    extra = blogPostLinks(await listPublishedBlogPosts(env))
+  }
+
+  const html = renderDocument(template, {
+    path: page.path,
+    metaTitle: page.metaTitle,
+    metaDescription: page.metaDescription,
+    index: page.index,
+    jsonLd: structuredData(page),
+    body: fallbackBody(page) + extra,
+  })
+  return htmlResponse(request, html)
 }
 
 export function robotsTxt(): string {
@@ -249,8 +292,19 @@ export function robotsTxt(): string {
   ].join('\n')
 }
 
-export function sitemapXml(): string {
-  const urls = SITE_PAGES.filter((page) => page.index)
+function dateOnly(value: string): string {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return SITE_UPDATED
+  return date.toISOString().slice(0, 10)
+}
+
+/**
+ * Every indexable address: the fixed pages, one page per city and every
+ * published blog post. A database failure only drops the post list; the rest of
+ * the sitemap is still valid.
+ */
+export async function sitemapXml(env: Env): Promise<string> {
+  const pageUrls = SITE_PAGES.filter((page) => page.index)
     .map(
       (page) => `  <url>
     <loc>${canonicalUrl(page)}</loc>
@@ -260,6 +314,29 @@ export function sitemapXml(): string {
   </url>`,
     )
     .join('\n')
+
+  const cityUrls = CITY_PAGES.map(
+    (city) => `  <url>
+    <loc>${SITE_ORIGIN}${city.path}</loc>
+    <lastmod>${SITE_UPDATED}</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.7</priority>
+  </url>`,
+  ).join('\n')
+
+  const posts = await listPublishedBlogPosts(env)
+  const postUrls = posts
+    .map(
+      (post) => `  <url>
+    <loc>${SITE_ORIGIN}/blog/${post.id}</loc>
+    <lastmod>${dateOnly(post.updated_at)}</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.5</priority>
+  </url>`,
+    )
+    .join('\n')
+
+  const urls = [pageUrls, cityUrls, postUrls].filter(Boolean).join('\n')
 
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">

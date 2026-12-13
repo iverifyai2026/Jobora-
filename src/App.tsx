@@ -4,10 +4,13 @@ import MapScreen from './MapScreen'
 import AdminPage from './pages/AdminPage'
 import AuthCallbackPage from './pages/AuthCallbackPage'
 import AuthPage from './pages/AuthPage'
+import BlogPostPage from './pages/BlogPostPage'
+import CityJobsPage from './pages/CityJobsPage'
 import DashboardPage from './pages/DashboardPage'
 import PasswordResetPage from './pages/PasswordResetPage'
 import SitePage from './pages/SitePage'
 import { useAuth } from './lib/auth'
+import { cityPageForPath } from './lib/cityPages'
 import { useRouter } from './lib/router'
 import { applyPageMeta } from './lib/seo'
 
@@ -74,6 +77,12 @@ export default function App() {
   if (path === '/pricing') return <SitePage slug="pricing" />
   if (path === '/privacy') return <SitePage slug="privacy" />
   if (path === '/terms') return <SitePage slug="terms" />
+
+  // One page per blog post, and one page per city. The Worker answers the same
+  // addresses with their own title, description and text in the HTML.
+  if (path.startsWith('/blog/')) return <BlogPostPage id={path.slice('/blog/'.length)} />
+  const city = cityPageForPath(path)
+  if (city) return <CityJobsPage city={city} />
 
   // Old links to the post-sign-up page land on the dashboard.
   if (path === '/onboarding') return <RedirectTo to="/dashboard" />

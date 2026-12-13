@@ -174,12 +174,12 @@ export const SITE_PAGES: SitePageContent[] = [
       'We write about the cities that hire, the roles that move, and how to read a job map.',
     points: [
       {
-        heading: 'Coming soon',
-        text: 'The first posts are in progress. Check back here.',
+        heading: 'Notes from the map',
+        text: 'Short posts about the cities that hire, the roles that move, and the data behind the map.',
       },
       {
-        heading: 'In the meantime',
-        text: 'Open the map and look at the cities near you.',
+        heading: 'Read one post',
+        text: 'Open a post to read it on its own page. Every post has its own address.',
       },
     ],
     metaTitle: 'Blog — notes on work and place | Jobora',

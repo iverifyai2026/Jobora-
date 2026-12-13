@@ -286,12 +286,21 @@ search engine can index it on its own:
 | `/pricing` | Pricing |
 | `/privacy` | Privacy policy |
 | `/terms` | Terms of service |
+| `/jobs/<city>` | One page per city: `/jobs/london`, `/jobs/berlin`, … |
+| `/blog/<id>` | One page per published blog post |
 
 `src/lib/seoPages.ts` holds the copy for these pages. The client renders it, and
 `worker/pages.ts` puts the same words into the built `index.html` for each
 address, with a canonical link, Open Graph tags, JSON-LD and the page text
 inside `#root`. React replaces that text when the app mounts, so a visitor sees
 the app and a crawler sees the page.
+
+`src/lib/cityPages.ts` builds the city pages from `src/data/cities.ts`, so every
+city the map knows has a page. The Worker (`worker/cityPage.ts`) asks the read
+API for the roles pinned in the city and writes them into the page as text.
+`worker/blogPage.ts` reads one published post from the `articles` table and
+writes the post into its own page. The sitemap lists the fixed pages, every city
+page and every published post.
 
 `/robots.txt` and `/sitemap.xml` come from the Worker too. The pages behind an
 account (`/dashboard`, `/admin`, `/login`, `/signup`) answer with

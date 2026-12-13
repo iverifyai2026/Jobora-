@@ -3,6 +3,8 @@ import type { Env } from './supabase'
 import { handleJobs } from './jobsApi'
 import { describeClientFailure, inspectConfig, rpc } from './supabase'
 import { runFreehireCloseSync, runFreehireSync } from './freehire'
+import { handleBlogPost } from './blogPage'
+import { handleCityPage } from './cityPage'
 import { handlePage, robotsTxt, sitemapXml } from './pages'
 import { runSync } from './sync'
 
@@ -127,13 +129,22 @@ export default {
     }
 
     if (url.pathname === '/sitemap.xml') {
-      return new Response(sitemapXml(), {
+      return new Response(await sitemapXml(env), {
         headers: {
           'content-type': 'application/xml; charset=utf-8',
           'cache-control': 'public, max-age=3600',
         },
       })
     }
+
+    // One page per city (/jobs/london) and one page per blog post (/blog/<id>).
+    // They read the job list and the post from the database, so they are built
+    // before the fixed pages.
+    const city = await handleCityPage(request, env)
+    if (city) return city
+
+    const post = await handleBlogPost(request, env)
+    if (post) return post
 
     // A page. Each public address answers with its own title, description,
     // canonical link and page text, so search engines index it on its own.

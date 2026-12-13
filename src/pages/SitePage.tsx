@@ -1,39 +1,11 @@
 import { useEffect, useState } from 'react'
-import { articleDate, listArticles } from '../lib/articles'
+import ArticleBody from '../components/ArticleBody'
+import { articleDate, articlePath, listArticles } from '../lib/articles'
 import type { Article, ArticleSection } from '../lib/articles'
 import { useRouter } from '../lib/router'
 import { pageForKey } from '../lib/seoPages'
 
 type Slug = ArticleSection | 'pricing'
-
-/** Render an article body: blank lines split paragraphs, "## " makes a heading, "- " makes a list. */
-function ArticleBody({ body }: { body: string }) {
-  const blocks = body
-    .split(/\n{2,}/)
-    .map((block) => block.trim())
-    .filter(Boolean)
-
-  return (
-    <div className="site-article-body">
-      {blocks.map((block, index) => {
-        if (block.startsWith('## ')) {
-          return <h3 key={index}>{block.slice(3).trim()}</h3>
-        }
-        const lines = block.split('\n').map((line) => line.trim())
-        if (lines.every((line) => line.startsWith('- '))) {
-          return (
-            <ul key={index}>
-              {lines.map((line, item) => (
-                <li key={item}>{line.slice(2).trim()}</li>
-              ))}
-            </ul>
-          )
-        }
-        return <p key={index}>{block}</p>
-      })}
-    </div>
-  )
-}
 
 export default function SitePage({ slug }: { slug: Slug }) {
   const { navigate } = useRouter()
@@ -101,7 +73,31 @@ export default function SitePage({ slug }: { slug: Slug }) {
           <p className="site-page-note">Could not load the articles now. Reload the page to try again.</p>
         )}
 
-        {section && articles.length > 0 && (
+        {/* A blog post has its own address and page, so the blog lists links. */}
+        {section === 'blog' && articles.length > 0 && (
+          <section className="site-articles" aria-label="Blog posts">
+            {articles.map((article) => (
+              <a
+                className="site-article site-article-link"
+                key={article.id}
+                href={articlePath(article.id)}
+                onClick={(event) => {
+                  event.preventDefault()
+                  navigate(articlePath(article.id))
+                }}
+              >
+                <p className="site-article-date">
+                  {articleDate(article.created_at)}
+                  {!article.published && <span className="site-article-draft">Draft</span>}
+                </p>
+                <h2 className="site-article-title">{article.title}</h2>
+                {article.summary && <p className="site-article-summary">{article.summary}</p>}
+              </a>
+            ))}
+          </section>
+        )}
+
+        {section && section !== 'blog' && articles.length > 0 && (
           <section className="site-articles" aria-label={`${content.eyebrow} articles`}>
             {articles.map((article) => (
               <article className="site-article" key={article.id}>

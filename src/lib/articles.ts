@@ -64,6 +64,25 @@ export async function listArticles(section: ArticleSection): Promise<Article[]> 
   return (data ?? []) as Article[]
 }
 
+/** The address of one published post. */
+export function articlePath(id: string): string {
+  return `/blog/${id}`
+}
+
+/** One published post, or null when it is missing or still a draft. */
+export async function getArticle(id: string): Promise<Article | null> {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) return null
+  const { data, error } = await supabase
+    .from('articles')
+    .select(COLUMNS)
+    .eq('id', id)
+    .eq('published', true)
+    .maybeSingle()
+
+  if (error) throw error
+  return (data as Article | null) ?? null
+}
+
 export type SaveResult = { ok: true; article: Article } | { ok: false; message: string }
 
 function describeWriteError(message: string | undefined): string {

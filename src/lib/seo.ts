@@ -1,3 +1,4 @@
+import { cityMetaDescription, cityMetaTitle, cityPageForPath } from './cityPages'
 import { SITE_NAME, SITE_ORIGIN, normalisePath, pageForPath } from './seoPages'
 
 /** Pages behind an account stay out of the index. */
@@ -37,6 +38,24 @@ function setCanonical(href: string | null) {
   document.head.appendChild(link)
 }
 
+export type PageMeta = {
+  title: string
+  description: string
+  canonical: string | null
+  robots: string
+}
+
+/** Write one page's title, description, robots value, share tags and address. */
+export function applyMeta(meta: PageMeta): void {
+  document.title = meta.title
+  if (meta.description) setMeta('name', 'description', meta.description)
+  setMeta('name', 'robots', meta.robots)
+  setMeta('property', 'og:title', meta.title)
+  if (meta.description) setMeta('property', 'og:description', meta.description)
+  setMeta('property', 'og:url', meta.canonical ?? SITE_ORIGIN)
+  setCanonical(meta.canonical)
+}
+
 /**
  * Keep the head in step when the visitor moves between pages. The Worker
  * already sends these tags with the first HTML; this handles a client-side
@@ -46,9 +65,19 @@ export function applyPageMeta(path: string): void {
   const clean = normalisePath(path)
 
   if (PRIVATE_PATHS.has(clean) || clean.startsWith('/auth/')) {
-    document.title = SITE_NAME
-    setMeta('name', 'robots', 'noindex, nofollow')
-    setCanonical(null)
+    applyMeta({ title: SITE_NAME, description: '', canonical: null, robots: 'noindex, nofollow' })
+    return
+  }
+
+  // A city page has its own title even before the job list arrives.
+  const city = cityPageForPath(clean)
+  if (city) {
+    applyMeta({
+      title: cityMetaTitle(city, null),
+      description: cityMetaDescription(city, null),
+      canonical: `${SITE_ORIGIN}${city.path}`,
+      robots: 'index, follow',
+    })
     return
   }
 
@@ -56,11 +85,10 @@ export function applyPageMeta(path: string): void {
   if (!page) return
 
   const url = `${SITE_ORIGIN}${page.path}`
-  document.title = page.metaTitle
-  setMeta('name', 'description', page.metaDescription)
-  setMeta('name', 'robots', 'index, follow')
-  setMeta('property', 'og:title', page.metaTitle)
-  setMeta('property', 'og:description', page.metaDescription)
-  setMeta('property', 'og:url', url)
-  setCanonical(url)
+  applyMeta({
+    title: page.metaTitle,
+    description: page.metaDescription,
+    canonical: url,
+    robots: page.index ? 'index, follow' : 'noindex, follow',
+  })
 }
