@@ -55,11 +55,12 @@ export default function MapScreen() {
   const { navigate, search } = useRouter()
   // A career link from the dashboard opens the map already filtered.
   const [filters, setFilters] = useState<Filters>(() => filtersFromSearch(search))
-  // The map opens on the whole world, so the first query can run before the
-  // basemap finishes loading instead of leaving the app empty.
+  // The map opens on the busiest region (Europe, as in MapView), so the first
+  // query can run before the basemap finishes loading and already returns the
+  // jobs and city cards of that place.
   const [viewport, setViewport] = useState<JobViewport | null>({
-    bounds: { west: -169, south: -56, east: 179, north: 74 },
-    zoom: 1,
+    bounds: { west: -54, south: 20, east: 72, north: 74 },
+    zoom: 3,
   })
   const [page, setPage] = useState<JobPage | null>(null)
   const [loading, setLoading] = useState(true)

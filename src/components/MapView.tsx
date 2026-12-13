@@ -15,20 +15,22 @@ import type { ColorTheme } from '../lib/theme'
  */
 const STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty'
 const JOBS_SOURCE = 'jobs'
-/** First camera: the sphere centred on Europe, Africa and the Atlantic. */
-const GLOBE_CENTER: [number, number] = [10, 16]
+
+/**
+ * First camera: Europe. It holds more city cards and more open roles than any
+ * other region, so the map opens on a busy place with many cards instead of a
+ * mostly empty planet. The visitor can still zoom out to the whole world.
+ */
+const OPENING_CENTER: [number, number] = [9, 48]
+
+/** Longitude across the narrow side of a wide screen in the opening view. */
+const OPENING_DEGREES = 26
 
 /**
  * Laptops and larger screens get a flat map: the whole world at once, with no
  * horizon. Phones and small tablets keep the globe.
  */
 const FLAT_MIN_WIDTH = 900
-const FLAT_CENTER: [number, number] = [10, 22]
-/** The flat home view: every continent, with the empty polar caps left out. */
-const FLAT_BOUNDS: [[number, number], [number, number]] = [
-  [-168, -58],
-  [179, 76],
-]
 
 type Focus = { lat: number; lng: number; zoom: number; nonce: number }
 
@@ -173,29 +175,17 @@ const SKY: Record<ColorTheme, maplibregl.SkySpecification> = {
   },
 }
 
-/** MapLibre draws the globe about 165 px wide at zoom 0. */
-const GLOBE_PX = 165
-
 /**
- * Zoom for the first frame: the sphere fills the map, so Europe and Africa are
- * large instead of a small ball in the middle of empty space.
- *
- * On a tall screen (a phone) the height is the side that must be filled, so the
- * globe reaches a little past the left and right edges, like in the phone
- * design. On a wide screen the whole sphere stays in view.
+ * Zoom for the opening frame. In Mercator the world is 512 px wide at zoom 0,
+ * so the narrow side of the screen decides how much of it fits.
+ * OPENING_DEGREES of longitude across that side puts London, Paris, Berlin,
+ * Madrid and Amsterdam on screen together, with the city cards that count
+ * their roles. The globe stays a sphere; it is simply zoomed to this place.
  */
-function globeZoomFor(width: number, height: number): number {
-  const side = height > width ? height * 0.98 : Math.min(width, height) * 0.94
-  return Math.max(0, Math.log2(side / GLOBE_PX))
-}
-
-/**
- * Zoom for the flat world. In Mercator the world is a square, 512 px wide at
- * zoom 0, so the narrow side of the screen decides how much of it fits.
- */
-function flatZoomFor(width: number, height: number): number {
+function openingZoomFor(width: number, height: number): number {
   const side = Math.min(width, height) * 0.96
-  return Math.max(0, Math.log2(side / 512))
+  const axis = (side / OPENING_DEGREES) * (360 / 512)
+  return Math.max(0, Math.log2(axis))
 }
 
 function readViewport(map: maplibregl.Map): JobViewport {
@@ -415,10 +405,8 @@ export default function MapView({
     const map = new maplibregl.Map({
       container,
       style: STYLE_URL,
-      center: flat ? FLAT_CENTER : GLOBE_CENTER,
-      zoom: flat
-        ? flatZoomFor(container.clientWidth, container.clientHeight)
-        : globeZoomFor(container.clientWidth, container.clientHeight),
+      center: OPENING_CENTER,
+              zoom: openingZoomFor(container.clientWidth, container.clientHeight),
       minZoom: 0,
       maxZoom: 18,
       // A globe can be tilted far enough to see the horizon; a flat map stays flat.
@@ -439,22 +427,17 @@ export default function MapView({
     map.addControl(new maplibregl.ScaleControl({ maxWidth: 96, unit: 'metric' }), 'bottom-right')
     if (!flat) map.touchZoomRotate.enableRotation()
 
-    // Home view: the globe fitted as a sphere, or the flat world framed to fill
-    // the screen. It is used on the first frame and again after a resize.
+    // Home view: the busiest region, framed on a wide screen and as a sphere
+    // on a phone. It comes back after a resize as long as the visitor has not
+    // zoomed in on a place.
     let worldFit = 0
     const goHome = () => {
-      if (flatRef.current) {
-        const camera = map.cameraForBounds(FLAT_BOUNDS, { padding: 16 })
-        if (camera?.center) {
-          const center = maplibregl.LngLat.convert(camera.center)
-          map.jumpTo({ center: [center.lng, center.lat], zoom: camera.zoom ?? map.getZoom() })
-        }
-      } else {
-        map.jumpTo({ center: GLOBE_CENTER, zoom: globeZoomFor(container.clientWidth, container.clientHeight) })
-      }
+      map.jumpTo({
+        center: OPENING_CENTER,
+        zoom: openingZoomFor(container.clientWidth, container.clientHeight),
+      })
       worldFit = map.getZoom()
     }
-    if (flat) goHome()
 
     // When the window changes size, keep the whole world in frame as long as
     // the visitor has not zoomed in on a place. Crossing the wide-screen limit
@@ -625,6 +608,15 @@ export default function MapView({
       : 0
     const placed: Array<{ left: number; right: number; top: number; bottom: number }> = []
     const byCount = [...cityCards.current].sort((a, b) => b.group.count - a.group.count)
+    // The note, the legend and the credits float over the bottom edge, so a
+    // card there would sit behind them.
+    const canvasBox = canvas.getBoundingClientRect()
+    const bottomLimit = ['.data-note', '.map-legend', '.map-credit']
+      .map((selector) => document.querySelector(selector))
+      .reduce((limit, element) => {
+        if (!element) return limit
+        return Math.min(limit, element.getBoundingClientRect().top - canvasBox.top - 8)
+      }, viewHeight - margin)
 
     for (const card of byCount) {
       const point = map.project(card.marker.getLngLat())
@@ -640,7 +632,7 @@ export default function MapView({
         box.left >= margin &&
         box.right <= viewWidth - margin &&
         box.top >= Math.max(margin, barBottom) &&
-        box.bottom <= viewHeight - margin
+        box.bottom <= Math.min(viewHeight - margin, bottomLimit)
       const overlaps = placed.some(
         (other) =>
           box.left < other.right + 8 &&
