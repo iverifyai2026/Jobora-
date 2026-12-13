@@ -111,7 +111,7 @@ function cacheKey(viewport: JobViewport, filters: Filters): string {
 }
 
 const MAX_CACHE_ENTRIES = 48
-const MAX_JOBS_PER_RESPONSE = 2500
+const MAX_JOBS_PER_RESPONSE = 10000
 const SIMULATED_LATENCY_MS = 60
 
 class DemoJobRepository implements JobRepository {
@@ -200,9 +200,11 @@ type ApiResponse = {
  * and a smaller answer arrives sooner and clusters faster.
  */
 function limitForZoom(zoom: number): number {
-  if (zoom < 3) return 1_200
-  if (zoom < 6) return 1_800
-  return MAX_JOBS_PER_RESPONSE
+  // The first load of the globe carries the full 10,000-role set; closer
+  // views keep a smaller, faster answer.
+  if (zoom < 3) return 10_000
+  if (zoom < 6) return 5_000
+  return 2_500
 }
 
 /**

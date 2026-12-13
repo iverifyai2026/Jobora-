@@ -725,10 +725,11 @@ button {
   backdrop-filter: blur(10px);
   transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
   transform-origin: 22px calc(100% + 8px);
+  transform: translate(var(--card-ox, 0px), var(--card-oy, 0px));
 }
 
 .city-card:hover .city-card-pill {
-  transform: translateY(-2px) scale(1.03);
+  transform: translate(var(--card-ox, 0px), var(--card-oy, 0px)) translateY(-2px) scale(1.03);
   border-color: var(--accent-border-soft);
   box-shadow: 0 22px 44px rgba(0, 0, 0, 0.5);
 }

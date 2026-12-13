@@ -186,8 +186,8 @@ export async function handleJobs(request: Request, env: Env): Promise<JobsResult
     filters.country = code
   }
 
-  const fallback = listMode ? 300 : 2500
-  const cap = listMode ? 300 : 5000
+  const fallback = listMode ? 300 : 10000
+  const cap = listMode ? 300 : 10000
   const requested = Number(url.searchParams.get('limit') ?? fallback)
   const limit = Number.isFinite(requested) && requested > 0 ? Math.min(cap, Math.floor(requested)) : fallback
 

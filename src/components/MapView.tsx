@@ -646,16 +646,82 @@ export default function MapView({
         return Math.min(limit, element.getBoundingClientRect().top - canvasBox.top - 8)
       }, viewHeight - margin)
 
+    // On the globe every card in view stays visible. Cards that sit on top of
+    // each other are nudged apart so they keep their city's place instead of
+    // piling up, while never leaving the visible part of the sphere.
+    const nudgeRadii = [0, 14, 28, 42]
+    const nudgeAngles = [0, 45, 90, 135, 180, 225, 270, 315].map((deg) => (deg * Math.PI) / 180)
+
     for (const card of byCount) {
       const point = map.project(card.marker.getLngLat())
       const width = card.width || card.element.offsetWidth || 150
       const height = card.height || card.element.offsetHeight || 52
-      const box = {
+
+      let chosenOx = 0
+      let chosenOy = 0
+      let chosenBox = {
         left: point.x - width / 2,
         right: point.x + width / 2,
         top: point.y - height / 2,
         bottom: point.y + height / 2,
       }
+      let resolved = false
+
+      if (showAllOnGlobe) {
+        outer: for (const radius of nudgeRadii) {
+          const angles = radius === 0 ? [0] : nudgeAngles
+          for (const angle of angles) {
+            const ox = radius === 0 ? 0 : Math.round(Math.cos(angle) * radius)
+            const oy = radius === 0 ? 0 : Math.round(Math.sin(angle) * radius)
+            const box = {
+              left: point.x - width / 2 + ox,
+              right: point.x + width / 2 + ox,
+              top: point.y - height / 2 + oy,
+              bottom: point.y + height / 2 + oy,
+            }
+            const inside =
+              box.left >= margin &&
+              box.right <= viewWidth - margin &&
+              box.top >= Math.max(margin, barBottom) &&
+              box.bottom <= Math.min(viewHeight - margin, bottomLimit)
+            const overlaps = placed.some(
+              (other) =>
+                box.left < other.right + 8 &&
+                box.right + 8 > other.left &&
+                box.top < other.bottom + 6 &&
+                box.bottom + 6 > other.top,
+            )
+            if (inside && !overlaps) {
+              chosenOx = ox
+              chosenOy = oy
+              chosenBox = box
+              resolved = true
+              break outer
+            }
+          }
+        }
+        if (!resolved) {
+          // Nothing fits without overlap; keep the card at its city and let it
+          // show anyway rather than hiding it.
+          chosenOx = 0
+          chosenOy = 0
+          chosenBox = {
+            left: point.x - width / 2,
+            right: point.x + width / 2,
+            top: point.y - height / 2,
+            bottom: point.y + height / 2,
+          }
+        }
+      } else {
+        chosenBox = {
+          left: point.x - width / 2,
+          right: point.x + width / 2,
+          top: point.y - height / 2,
+          bottom: point.y + height / 2,
+        }
+      }
+
+      const box = chosenBox
       const inside =
         box.left >= margin &&
         box.right <= viewWidth - margin &&
@@ -679,6 +745,9 @@ export default function MapView({
         !covered &&
         (showAllOnGlobe || placed.length < MAX_VISIBLE_CARDS)
       card.element.classList.toggle('is-culled', !show)
+      // Keep the card visually near its city while avoiding overlap.
+      card.element.style.setProperty('--card-ox', `${chosenOx}px`)
+      card.element.style.setProperty('--card-oy', `${chosenOy}px`)
       if (show) placed.push(box)
     }
   }
