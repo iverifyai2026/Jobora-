@@ -270,3 +270,32 @@ those filters correctly return nothing. Role and employment type are derived fro
 listing's own title and employer-supplied type; a listing that matches no family keeps a
 null role rather than a guessed one. Country codes are expanded to English names with
 `Intl.DisplayNames`.
+
+## Pages and search indexing
+
+Every public page has its own address, title, description and page text, so a
+search engine can index it on its own:
+
+| Address | Page |
+| --- | --- |
+| `/home` | The job map. The root `/` shows the same page. |
+| `/lists` | The map with the job list open |
+| `/howitworks` | How it works |
+| `/aboutus` | About us |
+| `/blog` | Blog |
+| `/pricing` | Pricing |
+| `/privacy` | Privacy policy |
+| `/terms` | Terms of service |
+
+`src/lib/seoPages.ts` holds the copy for these pages. The client renders it, and
+`worker/pages.ts` puts the same words into the built `index.html` for each
+address, with a canonical link, Open Graph tags, JSON-LD and the page text
+inside `#root`. React replaces that text when the app mounts, so a visitor sees
+the app and a crawler sees the page.
+
+`/robots.txt` and `/sitemap.xml` come from the Worker too. The pages behind an
+account (`/dashboard`, `/admin`, `/login`, `/signup`) answer with
+`x-robots-tag: noindex`. An unknown address answers with a real 404, so it is
+not indexed as a second copy of the map. Old addresses (`/about`,
+`/how-it-works`, `/map`, `/list`) redirect with a 301 to the page that replaced
+them. `SITE_ORIGIN` in `src/lib/seoPages.ts` is the one host in these links.

@@ -18,12 +18,19 @@
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
-    // API routes must reach the Worker before the SPA fallback can answer them.
-    // Without this, an unmatched /api/* path (for example a trailing slash such
-    // as /api/jobs/?limit=3) is served as index.html with a 200, so the browser
-    // receives HTML where it expects JSON. This only affects /api/*; every other
-    // path still falls through to the static assets and the SPA fallback below.
-    "run_worker_first": ["/api/*"],
+    // Every request reaches the Worker first.
+    //
+    // API routes must not fall through to the SPA fallback: an unmatched /api/*
+    // path (for example a trailing slash such as /api/jobs/?limit=3) would be
+    // served as index.html with a 200, so the browser receives HTML where it
+    // expects JSON.
+    //
+    // The pages need it too. worker/pages.ts answers /home, /lists, /aboutus and
+    // the other pages with their own title, description, canonical link and
+    // page text, and it answers an unknown address with a real 404 instead of a
+    // 200 copy of the map. Built files under /assets are passed straight back
+    // to the assets binding, so they keep their own caching.
+    "run_worker_first": ["/*"],
     "not_found_handling": "single-page-application"
   }
 }

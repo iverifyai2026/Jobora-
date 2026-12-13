@@ -13,8 +13,8 @@ import { supabase } from './supabase'
 export const ADMIN_EMAIL = 'jobora2026@gmail.com'
 
 export const ARTICLE_SECTIONS = [
-  { id: 'about', label: 'About us', path: '/about' },
-  { id: 'how-it-works', label: 'How it works', path: '/how-it-works' },
+  { id: 'about', label: 'About us', path: '/aboutus' },
+  { id: 'how-it-works', label: 'How it works', path: '/howitworks' },
   { id: 'blog', label: 'Blog', path: '/blog' },
   { id: 'privacy', label: 'Privacy policy', path: '/privacy' },
   { id: 'terms', label: 'Terms of service', path: '/terms' },

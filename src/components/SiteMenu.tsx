@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { useRouter } from '../lib/router'
 
 export const SITE_PAGES = [
-  { path: '/how-it-works', label: 'How it works' },
-  { path: '/about', label: 'About us' },
+  { path: '/lists', label: 'Job list' },
+  { path: '/howitworks', label: 'How it works' },
+  { path: '/aboutus', label: 'About us' },
   { path: '/blog', label: 'Blog' },
   { path: '/pricing', label: 'Pricing' },
 ] as const

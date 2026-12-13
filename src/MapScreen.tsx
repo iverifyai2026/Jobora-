@@ -52,7 +52,7 @@ function GlobeIcon() {
 export default function MapScreen() {
   const theme = useDayNightTheme()
   const { session } = useAuth()
-  const { navigate, search } = useRouter()
+  const { navigate, search, path } = useRouter()
   // A career link from the dashboard opens the map already filtered.
   const [filters, setFilters] = useState<Filters>(() => filtersFromSearch(search))
   // The map opens on the busiest region (Europe, as in MapView), so the first
@@ -68,9 +68,10 @@ export default function MapScreen() {
   const [selectedJob, setSelectedJob] = useState<Job | null>(null)
   const [openCity, setOpenCity] = useState<CityGroup | null>(null)
   const [focus, setFocus] = useState<Focus | null>(null)
-  // The list view replaces the globe. The filter card stays above it, and the
-  // list reaches roles that have no coordinates for the globe to draw.
-  const [listOpen, setListOpen] = useState(false)
+  // The list view replaces the globe, and /lists is its own page, so the view
+  // survives a reload and a shared link. The filter card stays above it, and
+  // the list reaches roles that have no coordinates for the globe to draw.
+  const listOpen = path === '/lists'
   const [listPage, setListPage] = useState<JobPage | null>(null)
   const [listLoading, setListLoading] = useState(false)
   const [listError, setListError] = useState<string | null>(null)
@@ -217,11 +218,12 @@ export default function MapScreen() {
   }
 
   // One control swaps the globe for the list and back. Both views read the same
-  // filters, so the card above stays in place.
+  // filters, so the card above stays in place. The address changes with the
+  // view, which gives each page its own indexable URL.
   const toggleList = () => {
     setOpenCity(null)
     setSelectedJob(null)
-    setListOpen((prev) => !prev)
+    navigate(listOpen ? '/home' : '/lists')
   }
 
   const goToCity = (id: string) => {

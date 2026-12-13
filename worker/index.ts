@@ -3,6 +3,7 @@ import type { Env } from './supabase'
 import { handleJobs } from './jobsApi'
 import { describeClientFailure, inspectConfig, rpc } from './supabase'
 import { runFreehireCloseSync, runFreehireSync } from './freehire'
+import { handlePage, robotsTxt, sitemapXml } from './pages'
 import { runSync } from './sync'
 
 export { Env }
@@ -114,7 +115,32 @@ export default {
       return Response.json({ error: 'not found' }, { status: 404 })
     }
 
-    // Everything else is a static asset (SPA fallback handled by assets config).
+    // Built files keep their own long-lived cache: send them straight on.
+    if (url.pathname.startsWith('/assets/') || url.pathname === '/og.png') {
+      return env.ASSETS.fetch(request)
+    }
+
+    if (url.pathname === '/robots.txt') {
+      return new Response(robotsTxt(), {
+        headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=3600' },
+      })
+    }
+
+    if (url.pathname === '/sitemap.xml') {
+      return new Response(sitemapXml(), {
+        headers: {
+          'content-type': 'application/xml; charset=utf-8',
+          'cache-control': 'public, max-age=3600',
+        },
+      })
+    }
+
+    // A page. Each public address answers with its own title, description,
+    // canonical link and page text, so search engines index it on its own.
+    const page = await handlePage(request, env)
+    if (page) return page
+
+    // Anything else is a static asset.
     return env.ASSETS.fetch(request)
   },
 

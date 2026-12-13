@@ -36,7 +36,7 @@ export default function TopBar({
 
   return (
     <header className="topbar">
-      <a className="brand" href="/" aria-label="Jobora home">
+      <a className="brand" href="/home" aria-label="Jobora home">
         <span className="brand-mark" aria-hidden="true">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6">
             <circle cx="12" cy="12" r="9" />

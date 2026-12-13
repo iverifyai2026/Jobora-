@@ -9,6 +9,7 @@ import PasswordResetPage from './pages/PasswordResetPage'
 import SitePage from './pages/SitePage'
 import { useAuth } from './lib/auth'
 import { useRouter } from './lib/router'
+import { applyPageMeta } from './lib/seo'
 
 function RouteLoading({ label }: { label: string }) {
   return (
@@ -44,9 +45,15 @@ export default function App() {
   const { path } = useRouter()
   const { session, ready } = useAuth()
 
+  // Each page has its own title, description and canonical address. The Worker
+  // sends them with the first HTML; this keeps them right after a click.
+  useEffect(() => {
+    applyPageMeta(path)
+  }, [path])
+
   if (path === '/login' || path === '/signup') {
     if (!ready) return <RouteLoading label="Loading Jobora…" />
-    if (session) return <RedirectTo to="/" />
+    if (session) return <RedirectTo to="/home" />
     return <AuthPage mode={path === '/signup' ? 'signup' : 'signin'} />
   }
 
@@ -54,8 +61,15 @@ export default function App() {
   if (path === '/reset-password') return <PasswordResetPage mode="update" />
   if (path === '/auth/callback') return <AuthCallbackPage />
 
-  if (path === '/how-it-works') return <SitePage slug="how-it-works" />
-  if (path === '/about') return <SitePage slug="about" />
+  // Old addresses redirect to the page that replaced them. A full page load is
+  // answered by the Worker with a 301 before the app runs.
+  if (path === '/about') return <RedirectTo to="/aboutus" />
+  if (path === '/how-it-works') return <RedirectTo to="/howitworks" />
+  if (path === '/map' || path === '/index.html') return <RedirectTo to="/home" />
+  if (path === '/list') return <RedirectTo to="/lists" />
+
+  if (path === '/howitworks') return <SitePage slug="how-it-works" />
+  if (path === '/aboutus') return <SitePage slug="about" />
   if (path === '/blog') return <SitePage slug="blog" />
   if (path === '/pricing') return <SitePage slug="pricing" />
   if (path === '/privacy') return <SitePage slug="privacy" />
@@ -82,6 +96,6 @@ export default function App() {
     )
   }
 
-  // Every other path is the map, as before.
+  // /home is the map, and /lists is the same map with the job list open.
   return <MapScreen />
 }
