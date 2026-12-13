@@ -16,6 +16,22 @@ import type { ColorTheme } from '../lib/theme'
 const STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty'
 const JOBS_SOURCE = 'jobs'
 
+/** First camera on the globe: the sphere centred on Europe, Africa and the Atlantic. */
+const GLOBE_CENTER: [number, number] = [10, 16]
+
+/** MapLibre draws the globe about 165 px wide at zoom 0. */
+const GLOBE_PX = 165
+
+/**
+ * Zoom for the globe: the sphere fills the map, so Europe and Africa are large
+ * instead of a small ball in the middle of empty space. On a tall screen (a
+ * phone) the height is the side that must be filled.
+ */
+function globeZoomFor(width: number, height: number): number {
+  const side = height > width ? height * 0.98 : Math.min(width, height) * 0.94
+  return Math.max(0, Math.log2(side / GLOBE_PX))
+}
+
 /**
  * First camera: Europe. It holds more city cards and more open roles than any
  * other region, so the map opens on a busy place with many cards instead of a
@@ -405,8 +421,10 @@ export default function MapView({
     const map = new maplibregl.Map({
       container,
       style: STYLE_URL,
-      center: OPENING_CENTER,
-              zoom: openingZoomFor(container.clientWidth, container.clientHeight),
+      center: flat ? OPENING_CENTER : GLOBE_CENTER,
+      zoom: flat
+        ? openingZoomFor(container.clientWidth, container.clientHeight)
+        : globeZoomFor(container.clientWidth, container.clientHeight),
       minZoom: 0,
       maxZoom: 18,
       // A globe can be tilted far enough to see the horizon; a flat map stays flat.
@@ -432,10 +450,17 @@ export default function MapView({
     // zoomed in on a place.
     let worldFit = 0
     const goHome = () => {
-      map.jumpTo({
-        center: OPENING_CENTER,
-        zoom: openingZoomFor(container.clientWidth, container.clientHeight),
-      })
+      if (flatRef.current) {
+        map.jumpTo({
+          center: OPENING_CENTER,
+          zoom: openingZoomFor(container.clientWidth, container.clientHeight),
+        })
+      } else {
+        map.jumpTo({
+          center: GLOBE_CENTER,
+          zoom: globeZoomFor(container.clientWidth, container.clientHeight),
+        })
+      }
       worldFit = map.getZoom()
     }
 
@@ -596,6 +621,9 @@ export default function MapView({
     const map = mapRef.current
     if (!map || cityCards.current.length === 0) return
     const tooClose = map.getZoom() > CITY_CARD_MAX_ZOOM
+    // On the globe (mobile and small tablets) every card in the visible part
+    // of the sphere stays on screen; only the far side of the globe is hidden.
+    const showAllOnGlobe = !flatRef.current
     const canvas = map.getCanvas()
     const viewWidth = canvas.clientWidth
     const viewHeight = canvas.clientHeight
@@ -633,16 +661,23 @@ export default function MapView({
         box.right <= viewWidth - margin &&
         box.top >= Math.max(margin, barBottom) &&
         box.bottom <= Math.min(viewHeight - margin, bottomLimit)
-      const overlaps = placed.some(
-        (other) =>
-          box.left < other.right + 8 &&
-          box.right + 8 > other.left &&
-          box.top < other.bottom + 6 &&
-          box.bottom + 6 > other.top,
-      )
+      const overlaps = showAllOnGlobe
+        ? false
+        : placed.some(
+            (other) =>
+              box.left < other.right + 8 &&
+              box.right + 8 > other.left &&
+              box.top < other.bottom + 6 &&
+              box.bottom + 6 > other.top,
+          )
       // MapLibre marks a marker hidden by the globe; it must not take a slot.
       const covered = card.element.classList.contains('maplibregl-marker-covered')
-      const show = !tooClose && inside && !overlaps && !covered && placed.length < MAX_VISIBLE_CARDS
+      const show =
+        !tooClose &&
+        inside &&
+        !overlaps &&
+        !covered &&
+        (showAllOnGlobe || placed.length < MAX_VISIBLE_CARDS)
       card.element.classList.toggle('is-culled', !show)
       if (show) placed.push(box)
     }
