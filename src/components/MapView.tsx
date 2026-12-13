@@ -701,8 +701,10 @@ export default function MapView({
           }
         }
         if (!resolved) {
-          // Nothing fits without overlap; keep the card at its city and let it
-          // show anyway rather than hiding it.
+          // Nothing fits without overlap. Keep the card at its city and let it
+          // show anyway, so every city keeps its own place on the map. The
+          // overlap is brief: the visitor can zoom out a step and the cards
+          // fall back into their own spots.
           chosenOx = 0
           chosenOy = 0
           chosenBox = {
@@ -713,6 +715,8 @@ export default function MapView({
           }
         }
       } else {
+        // A wide screen shows a flat map, so the visitor reads the cards at
+        // the true city positions. No offset there.
         chosenBox = {
           left: point.x - width / 2,
           right: point.x + width / 2,
