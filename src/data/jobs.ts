@@ -126,7 +126,7 @@ const NAME_B = ['Labs', 'AI', 'Systems', 'Health', 'Pay', 'Cloud', 'Studio', 'Wo
  * and its company strip show familiar companies before the live database is
  * connected. Every one of these roles is labelled as demonstration data.
  */
-const BIG_COMPANIES = [
+export const WELL_KNOWN_EMPLOYERS = [
   'Google',
   'Amazon',
   'Microsoft',
@@ -185,6 +185,8 @@ const BIG_COMPANIES = [
   'Maersk',
   'DHL',
 ]
+
+const BIG_COMPANIES = WELL_KNOWN_EMPLOYERS
 
 function hash(str: string): number {
   let h = 2166136261

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import AuthPrompt from '../components/AuthPrompt'
 import TopBar from '../components/TopBar'
 import { CITIES } from '../data/cities'
-import type { Job } from '../data/jobs'
+import { WELL_KNOWN_EMPLOYERS, type Job } from '../data/jobs'
 import { useAuth } from '../lib/auth'
 import { EMPTY_FILTERS, formatNumber, relativePosted } from '../lib/filters'
 import { jobRepository } from '../lib/jobsRepository'
@@ -56,6 +56,8 @@ function rank(a: Job, b: Job): number {
   if (salary !== 0) return salary
   return (a.postedDaysAgo ?? 999) - (b.postedDaysAgo ?? 999) || a.title.localeCompare(b.title)
 }
+
+const KNOWN_EMPLOYERS = new Set(WELL_KNOWN_EMPLOYERS.map((name) => name.toLowerCase()))
 
 function companyColor(name: string): string {
   let hue = 0
@@ -130,8 +132,10 @@ export default function JobsHomePage() {
       if (!job.company) continue
       counts.set(job.company, (counts.get(job.company) ?? 0) + 1)
     }
+    // A name a visitor knows comes first, then the busiest employers.
+    const known = (name: string) => (KNOWN_EMPLOYERS.has(name.toLowerCase()) ? 0 : 1)
     return [...counts.entries()]
-      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .sort((a, b) => known(a[0]) - known(b[0]) || b[1] - a[1] || a[0].localeCompare(b[0]))
       .slice(0, 16)
       .map(([name, count]) => ({ name, count }))
   }, [jobs])
