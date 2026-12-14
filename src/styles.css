@@ -3517,7 +3517,7 @@ button {
   width: 100%;
   max-width: 1120px;
   margin: 0 auto;
-  padding: 0 18px 56px;
+  padding: 0 18px 120px;
 }
 
 .jobs-hero {
@@ -3891,7 +3891,7 @@ button {
   }
 
   .jobs-main {
-    padding-bottom: 40px;
+    padding-bottom: 100px;
   }
 }
 
@@ -4080,4 +4080,152 @@ button {
 .jobs-more-hint {
   font-size: 10.5px;
   color: var(--dim);
+}
+
+/* The filters sit on a fixed button at the bottom of the list, so they stay
+   in reach while the rows scroll. The card opens above the button. */
+.jobs-filter-dock {
+  position: fixed;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  z-index: 1400;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: min(100% - 24px, 460px);
+}
+
+.jobs-filter-fab {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  height: 46px;
+  padding: 0 22px;
+  border: 1px solid var(--accent-border-soft);
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.4);
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+
+.jobs-filter-fab:hover {
+  background: var(--accent-hover);
+}
+
+.jobs-filter-fab:focus-visible,
+.jobs-filter-close:focus-visible,
+.jobs-filter-reset:focus-visible,
+.jobs-filter-apply:focus-visible {
+  outline: 2px solid var(--accent-border);
+  outline-offset: 2px;
+}
+
+.jobs-filter-fab-count {
+  display: grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--accent-ink);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.jobs-filter-card {
+  width: 100%;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+}
+
+.jobs-filter-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.jobs-filter-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+
+.jobs-filter-close {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--inset-bg);
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.jobs-filter-close:hover {
+  color: var(--text);
+  border-color: var(--accent-border-soft);
+}
+
+.jobs-filter-chips {
+  gap: 8px;
+}
+
+.jobs-filter-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.jobs-filter-reset {
+  height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--inset-bg);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.jobs-filter-reset:disabled {
+  color: var(--dim);
+  cursor: default;
+}
+
+.jobs-filter-apply {
+  flex: 1;
+  height: 40px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.jobs-filter-apply:hover {
+  background: var(--accent-hover);
 }

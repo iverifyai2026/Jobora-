@@ -24,7 +24,7 @@ type DropdownProps = {
   onChange: (value: string) => void
 }
 
-function Dropdown({ label, value, options, onChange }: DropdownProps) {
+export function Dropdown({ label, value, options, onChange }: DropdownProps) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
 

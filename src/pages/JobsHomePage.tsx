@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import AuthPrompt from '../components/AuthPrompt'
+import ListFilterCard from '../components/ListFilterCard'
 import TopBar from '../components/TopBar'
 import { CITIES } from '../data/cities'
 import { WELL_KNOWN_EMPLOYERS, type Job } from '../data/jobs'
 import { useAuth } from '../lib/auth'
 import { EMPTY_FILTERS, formatNumber, matchesJob, relativePosted } from '../lib/filters'
+import type { Filters } from '../lib/filters'
 import { fetchFeaturedJobs, jobRepository } from '../lib/jobsRepository'
 import { isEnglishListing } from '../lib/language'
 import { savePendingJob } from '../lib/pendingJob'
@@ -32,6 +34,14 @@ function GlobeIcon() {
     <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9" aria-hidden="true">
       <circle cx="12" cy="12" r="9" />
       <path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3Z" />
+    </svg>
+  )
+}
+
+function FilterIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true">
+      <path d="M4 6h16l-6 7v5l-4 2v-7L4 6Z" />
     </svg>
   )
 }
@@ -85,6 +95,9 @@ export default function JobsHomePage() {
   const { session } = useAuth()
   const { navigate } = useRouter()
   const [query, setQuery] = useState('')
+  const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS)
+  const [filterOpen, setFilterOpen] = useState(false)
+  const dockRef = useRef<HTMLDivElement>(null)
   const [jobs, setJobs] = useState<Job[]>([])
   const [total, setTotal] = useState(0)
   const [source, setSource] = useState<'database' | 'demo'>('database')
@@ -104,7 +117,7 @@ export default function JobsHomePage() {
     let cancelled = false
     setLoading(true)
 
-    const base = { ...EMPTY_FILTERS, q: query.trim() }
+    const base = { ...filters, q: query.trim() }
     Promise.all([
       jobRepository.list({ ...base, workType: 'Remote' }, controller.signal),
       jobRepository.list(base, controller.signal),
@@ -147,7 +160,27 @@ export default function JobsHomePage() {
       cancelled = true
       controller.abort()
     }
-  }, [query])
+  }, [query, filters])
+
+  // A tap outside the card and its button closes the card.
+  useEffect(() => {
+    if (!filterOpen) return
+    function onPointerDown(event: MouseEvent) {
+      if (!dockRef.current?.contains(event.target as Node)) setFilterOpen(false)
+    }
+    document.addEventListener('mousedown', onPointerDown)
+    return () => document.removeEventListener('mousedown', onPointerDown)
+  }, [filterOpen])
+
+  const patchFilters = (patch: Partial<Filters>) => setFilters((prev) => ({ ...prev, ...patch }))
+
+  // How many filters are on, for the badge on the fixed button.
+  const activeFilters = Object.values(filters).filter((value) => value !== '' && value !== false).length
+
+  const countries = useMemo(
+    () => [...new Set(CITIES.map((city) => city.country))].sort((a, b) => a.localeCompare(b)),
+    [],
+  )
 
   const companies = useMemo(() => {
     const counts = new Map<string, number>()
@@ -416,6 +449,31 @@ export default function JobsHomePage() {
           </p>
         </section>
       </main>
+
+      {/* The filters stay in reach at the bottom of the list. */}
+      <div className="jobs-filter-dock" ref={dockRef}>
+        {filterOpen && (
+          <ListFilterCard
+            filters={filters}
+            countries={countries}
+            resultCount={jobs.length}
+            onChange={patchFilters}
+            onReset={() => setFilters(EMPTY_FILTERS)}
+            onClose={() => setFilterOpen(false)}
+          />
+        )}
+        <button
+          type="button"
+          className={`jobs-filter-fab${activeFilters > 0 ? ' is-active' : ''}`}
+          aria-expanded={filterOpen}
+          aria-controls="jobs-filter-card"
+          onClick={() => setFilterOpen((open) => !open)}
+        >
+          <FilterIcon />
+          Filters
+          {activeFilters > 0 && <span className="jobs-filter-fab-count">{activeFilters}</span>}
+        </button>
+      </div>
 
       {askOpen && <AuthPrompt job={askJob} onClose={() => setAskOpen(false)} />}
     </div>
