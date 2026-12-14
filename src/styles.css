@@ -3771,6 +3771,19 @@ button {
   font-weight: 700;
 }
 
+/* A real brand mark sits on a light tile, so a dark logo still reads on the
+   dark strip and every logo looks like one shape. */
+.company-logo.has-image {
+  background: #f4f6f0;
+}
+
+.company-logo img {
+  display: block;
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+}
+
 .company-copy {
   display: flex;
   flex-direction: column;

@@ -5,6 +5,7 @@ import TopBar from '../components/TopBar'
 import { CITIES } from '../data/cities'
 import { WELL_KNOWN_EMPLOYERS, type Job } from '../data/jobs'
 import { useAuth } from '../lib/auth'
+import { companyLogoUrl } from '../lib/companyLogos'
 import { EMPTY_FILTERS, formatNumber, matchesJob, relativePosted } from '../lib/filters'
 import type { Filters } from '../lib/filters'
 import { fetchFeaturedJobs, jobRepository } from '../lib/jobsRepository'
@@ -85,6 +86,37 @@ function companyColor(name: string): string {
   let hue = 0
   for (let i = 0; i < name.length; i += 1) hue = (hue * 31 + name.charCodeAt(i)) % 360
   return `hsl(${hue} 70% 58%)`
+}
+
+/**
+ * The employer's own logo when the list knows its website, and a coloured
+ * letter badge when it does not. A logo that fails to load falls back to the
+ * letter, so a card is never left with an empty square.
+ */
+function CompanyLogo({ name }: { name: string }) {
+  const logo = companyLogoUrl(name)
+  const [failed, setFailed] = useState(false)
+
+  if (!logo || failed) {
+    return (
+      <span className="company-logo" style={{ background: companyColor(name) }} aria-hidden="true">
+        {name.charAt(0).toUpperCase()}
+      </span>
+    )
+  }
+
+  return (
+    <span className="company-logo has-image" aria-hidden="true">
+      <img
+        src={logo}
+        alt=""
+        width={22}
+        height={22}
+        decoding="async"
+        onError={() => setFailed(true)}
+      />
+    </span>
+  )
 }
 
 /**
@@ -307,13 +339,7 @@ export default function JobsHomePage() {
               <div className="company-track">
                 {[...companies, ...companies].map((company, index) => (
                   <div className="company-card" key={`${company.name}-${index}`} aria-hidden={index >= companies.length}>
-                    <span
-                      className="company-logo"
-                      style={{ background: companyColor(company.name) }}
-                      aria-hidden="true"
-                    >
-                      {company.name.charAt(0).toUpperCase()}
-                    </span>
+                    <CompanyLogo name={company.name} />
                     <span className="company-copy">
                       <span className="company-name">{company.name}</span>
                       <span className="company-meta">
