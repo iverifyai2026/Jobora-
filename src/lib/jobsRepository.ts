@@ -328,6 +328,26 @@ export function createHttpJobRepository(baseUrl: string): JobRepository {
  */
 const apiUrl = (import.meta.env.VITE_JOBORA_API_URL as string | undefined)?.trim() || '/api'
 
+/**
+ * Roles from the public job boards of well-known employers. The API reads them
+ * server-side, so no key and no third-party call happens in the browser.
+ */
+export async function fetchFeaturedJobs(signal?: AbortSignal): Promise<Job[]> {
+  if (apiUrl === 'demo') return []
+  try {
+    const response = await fetch(`${apiUrl}/featured`, {
+      headers: { accept: 'application/json' },
+      signal,
+    })
+    if (!response.ok) return []
+    const data = (await response.json()) as { jobs?: Job[] }
+    return Array.isArray(data.jobs) ? data.jobs : []
+  } catch {
+    // The rest of the board still works when this feed is down.
+    return []
+  }
+}
+
 export const jobRepository: JobRepository = apiUrl === 'demo' ? new DemoJobRepository() : createHttpJobRepository(apiUrl)
 
 export const demoJobRepository = new DemoJobRepository()

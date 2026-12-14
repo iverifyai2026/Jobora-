@@ -4,8 +4,8 @@ import TopBar from '../components/TopBar'
 import { CITIES } from '../data/cities'
 import { WELL_KNOWN_EMPLOYERS, type Job } from '../data/jobs'
 import { useAuth } from '../lib/auth'
-import { EMPTY_FILTERS, formatNumber, relativePosted } from '../lib/filters'
-import { jobRepository } from '../lib/jobsRepository'
+import { EMPTY_FILTERS, formatNumber, matchesJob, relativePosted } from '../lib/filters'
+import { fetchFeaturedJobs, jobRepository } from '../lib/jobsRepository'
 import { isEnglishListing } from '../lib/language'
 import { savePendingJob } from '../lib/pendingJob'
 import { useRouter } from '../lib/router'
@@ -45,11 +45,20 @@ function LockIcon() {
   )
 }
 
+const KNOWN_EMPLOYERS = new Set(WELL_KNOWN_EMPLOYERS.map((name) => name.toLowerCase()))
+
+function isKnownEmployer(name: string): boolean {
+  return KNOWN_EMPLOYERS.has(name.toLowerCase())
+}
+
 /**
- * Remote roles first, then roles that publish a salary, then the newest. A
- * visitor sees the roles that are easiest to act on before anything else.
+ * A name a visitor knows comes first, then remote roles, then roles that publish
+ * a salary, then the newest. A visitor sees big employers at once, and then the
+ * roles that are easiest to act on.
  */
 function rank(a: Job, b: Job): number {
+  const known = Number(isKnownEmployer(b.company)) - Number(isKnownEmployer(a.company))
+  if (known !== 0) return known
   const remote = Number(b.workArrangement === 'Remote') - Number(a.workArrangement === 'Remote')
   if (remote !== 0) return remote
   const salary = Number(Boolean(b.salary)) - Number(Boolean(a.salary))
@@ -57,7 +66,10 @@ function rank(a: Job, b: Job): number {
   return (a.postedDaysAgo ?? 999) - (b.postedDaysAgo ?? 999) || a.title.localeCompare(b.title)
 }
 
-const KNOWN_EMPLOYERS = new Set(WELL_KNOWN_EMPLOYERS.map((name) => name.toLowerCase()))
+/** One role can arrive twice: once from its employer board, once from the database. */
+function roleKey(job: Job): string {
+  return `${job.company.toLowerCase()}|${job.title.toLowerCase()}`
+}
 
 function companyColor(name: string): string {
   let hue = 0
@@ -84,8 +96,9 @@ export default function JobsHomePage() {
   // page stays quick however many roles the database holds.
   const [shown, setShown] = useState(60)
 
-  // Two answers, one view: remote roles first, then the newest roles to fill
-  // the rest of the list. A role that appears in both is shown once.
+  // Three answers, one view: the employer boards of well-known companies, the
+  // remote roles, then the newest roles to fill the rest of the list. A role
+  // that appears twice is shown once.
   useEffect(() => {
     const controller = new AbortController()
     let cancelled = false
@@ -95,19 +108,29 @@ export default function JobsHomePage() {
     Promise.all([
       jobRepository.list({ ...base, workType: 'Remote' }, controller.signal),
       jobRepository.list(base, controller.signal),
+      fetchFeaturedJobs(controller.signal),
     ])
-      .then(([remote, all]) => {
+      .then(([remote, all, featured]) => {
         if (cancelled) return
+        const featuredJobs = featured.filter((job) => matchesJob(job, base) && isEnglishListing(job))
+        const featuredKeys = new Set(featuredJobs.map(roleKey))
         const seen = new Set<string>()
         const merged: Job[] = []
-        for (const job of [...remote.jobs, ...all.jobs]) {
+
+        for (const job of featuredJobs) {
           if (seen.has(job.id)) continue
           seen.add(job.id)
           merged.push(job)
         }
+        for (const job of [...remote.jobs, ...all.jobs]) {
+          if (seen.has(job.id) || featuredKeys.has(roleKey(job))) continue
+          seen.add(job.id)
+          merged.push(job)
+        }
+
         setJobs(merged.filter(isEnglishListing).sort(rank))
         setShown(60)
-        setTotal(all.total)
+        setTotal(all.total + featuredJobs.length)
         setSource(all.source)
         setError(null)
         setLoading(false)
@@ -133,9 +156,8 @@ export default function JobsHomePage() {
       counts.set(job.company, (counts.get(job.company) ?? 0) + 1)
     }
     // A name a visitor knows comes first, then the busiest employers.
-    const known = (name: string) => (KNOWN_EMPLOYERS.has(name.toLowerCase()) ? 0 : 1)
     return [...counts.entries()]
-      .sort((a, b) => known(a[0]) - known(b[0]) || b[1] - a[1] || a[0].localeCompare(b[0]))
+      .sort((a, b) => Number(isKnownEmployer(b[0])) - Number(isKnownEmployer(a[0])) || b[1] - a[1] || a[0].localeCompare(b[0]))
       .slice(0, 16)
       .map(([name, count]) => ({ name, count }))
   }, [jobs])
@@ -194,8 +216,9 @@ export default function JobsHomePage() {
               Green job opportunities from around the world.
             </h1>
             <p className="jobs-lead">
-              Remote roles come first. Every card shows the company, the city and the salary when the
-              employer publishes it. Open the apply link with a free account.
+              Well-known employers come first, then remote roles. Every card shows the company, the
+              city and the salary when the employer publishes it. Open the apply link with a free
+              account.
             </p>
 
             <div className="jobs-stats">
@@ -280,7 +303,7 @@ export default function JobsHomePage() {
               <p className="jobs-board-sub">
                 {loading
                   ? 'Loading roles'
-                  : `${formatNumber(jobs.length)} of ${formatNumber(total)} roles · remote first, then salary`}
+                  : `${formatNumber(jobs.length)} of ${formatNumber(total)} roles · well-known employers first`}
               </p>
             </div>
             <div className="jobs-board-actions">
@@ -388,7 +411,7 @@ export default function JobsHomePage() {
 
           <p className="jobs-note">
             {source === 'database'
-              ? 'Live roles from the Jobora database. A role can close at any time.'
+              ? 'Live roles from the Jobora database and the public job boards of well-known employers. A role can close at any time.'
               : 'Demonstration roles — the Jobora database is not connected.'}
           </p>
         </section>

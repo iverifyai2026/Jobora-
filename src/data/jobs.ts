@@ -184,6 +184,22 @@ export const WELL_KNOWN_EMPLOYERS = [
   'Flipkart',
   'Maersk',
   'DHL',
+  'Anthropic',
+  'Databricks',
+  'MongoDB',
+  'Coinbase',
+  'Reddit',
+  'Pinterest',
+  'Notion',
+  'GitLab',
+  'Dropbox',
+  'Instacart',
+  'Twitch',
+  'Discord',
+  'Asana',
+  'Gusto',
+  'Ramp',
+  'Linear',
 ]
 
 const BIG_COMPANIES = WELL_KNOWN_EMPLOYERS

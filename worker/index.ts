@@ -6,6 +6,7 @@ import { runFreehireCloseSync, runFreehireSync } from './freehire'
 import { handleBlogPost } from './blogPage'
 import { handleCityPage } from './cityPage'
 import { handlePage, robotsTxt, sitemapXml } from './pages'
+import { loadFeaturedJobs } from './employers'
 import { runSync } from './sync'
 
 export { Env }
@@ -79,6 +80,47 @@ export default {
       }
       const response = new Response(JSON.stringify(result.body), { status: result.status, headers })
       if (result.status === 200 && cacheable) {
+        ctx.waitUntil(edgeCache.put(cacheKey, response.clone()).catch(() => undefined))
+      }
+      return response
+    }
+
+    if (url.pathname === '/api/featured') {
+      // Roles from the public job boards of well-known employers. The boards
+      // change slowly, so the answer is kept at the edge for half an hour.
+      const edgeCache = (caches as unknown as { default: Cache }).default
+      const cacheable = request.method === 'GET' && Boolean(edgeCache)
+      const cacheKey = new Request(url.toString(), { method: 'GET' })
+      if (cacheable) {
+        const hit = await edgeCache.match(cacheKey).catch(() => undefined)
+        if (hit) return hit
+      }
+
+      let status = 200
+      let body: unknown
+      try {
+        const featured = await loadFeaturedJobs()
+        body = { ...featured, updatedAt: new Date().toISOString() }
+      } catch (error) {
+        console.error(
+          '[jobora-featured] board read failed',
+          error instanceof Error ? error.message : 'unknown error',
+        )
+        status = 500
+        body = { jobs: [], boards: 0 }
+      }
+
+      const response = new Response(JSON.stringify(body), {
+        status,
+        headers: {
+          'content-type': 'application/json; charset=utf-8',
+          'cache-control':
+            status === 200
+              ? 'public, max-age=600, s-maxage=1800, stale-while-revalidate=3600'
+              : 'no-store',
+        },
+      })
+      if (status === 200 && cacheable) {
         ctx.waitUntil(edgeCache.put(cacheKey, response.clone()).catch(() => undefined))
       }
       return response
