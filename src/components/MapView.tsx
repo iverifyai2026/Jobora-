@@ -2,8 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import maplibregl from 'maplibre-gl'
 import type { FeatureCollection, Point } from 'geojson'
 import type { Job } from '../data/jobs'
-import { groupJobsByCity, jobCountLabel } from '../lib/cityCards'
-import type { CityGroup } from '../lib/cityCards'
+import { groupJobsByCity, groupJobsByCountry, jobCountLabel } from '../lib/cityCards'
+import type { CardScope, CityGroup } from '../lib/cityCards'
 import type { Bounds, JobViewport } from '../lib/jobsRepository'
 import type { ColorTheme } from '../lib/theme'
 
@@ -55,6 +55,16 @@ type Focus = { lat: number; lng: number; zoom: number; nonce: number }
  * over and the city cards step aside.
  */
 const CITY_CARD_MAX_ZOOM = 6.2
+
+/**
+ * Below this zoom a country does not fit on one screen, so its cities would sit
+ * in a pile. The map then draws one card per country, with every role of that
+ * country counted on it. Above it, the city cards come back.
+ */
+const COUNTRY_CARD_MAX_ZOOM = 5
+
+/** Gap kept between two cards that share the screen. */
+const CARD_GAP = 4
 
 /**
  * Jobs that share one point are spread over a small ring around it, so each job
@@ -358,6 +368,8 @@ export default function MapView({
   const [ready, setReady] = useState(false)
   const cityCards = useRef<CityCard[]>([])
   const layoutRef = useRef<() => void>(() => {})
+  /** "country" on the zoomed-out map, "city" when a country fills the view. */
+  const [scope, setScope] = useState<CardScope>('country')
   /** True while the map is the flat world view used on large screens. */
   const flatRef = useRef(false)
 
@@ -461,6 +473,7 @@ export default function MapView({
       addJobLayers(map, palette)
       applyJoboraTheme(map, palette)
       worldFit = map.getZoom()
+      setScope(map.getZoom() < COUNTRY_CARD_MAX_ZOOM ? 'country' : 'city')
       setReady(true)
       viewportRef.current(readViewport(map))
     })
@@ -473,6 +486,9 @@ export default function MapView({
       if (layoutFrame) return
       layoutFrame = requestAnimationFrame(() => {
         layoutFrame = 0
+        // Crossing the limit swaps country cards for city cards and back.
+        const next: CardScope = map.getZoom() < COUNTRY_CARD_MAX_ZOOM ? 'country' : 'city'
+        setScope((prev) => (prev === next ? prev : next))
         layoutRef.current()
       })
     }
@@ -592,17 +608,16 @@ export default function MapView({
     map.setFilter('job-selected', ['==', ['get', 'id'], selectedJobId ?? ''])
   }, [selectedJobId, ready])
 
-  const cityGroups = useMemo(() => groupJobsByCity(jobs), [jobs])
+  const cityGroups = useMemo(
+    () => (scope === 'country' ? groupJobsByCountry(jobs) : groupJobsByCity(jobs)),
+    [jobs, scope],
+  )
 
   /**
-   * Keep the busiest city cards that fit: no overlap, no card cut by the edge
-   * of the map, and never more than MAX_VISIBLE_CARDS at once. The rest wait
-   * hidden and appear when the globe turns their way.
-   */
-  /**
-   * Every city card sits on its own city. Cards are no longer nudged aside or
-   * dropped when they touch: a visitor sees each city at its true place. Only
-   * a card outside the frame, or on the far side of the globe, is hidden.
+   * Cards sit on their own place, but a crowded place cannot hold them all.
+   * Where cards would land on top of each other, the card with the most roles
+   * stays and the lighter ones wait for a closer zoom. A card outside the
+   * frame, or on the far side of the globe, is hidden.
    */
   const layoutCards = () => {
     const map = mapRef.current
@@ -612,8 +627,10 @@ export default function MapView({
     const viewWidth = canvas.clientWidth
     const viewHeight = canvas.clientHeight
     const margin = 6
+    const placed: { left: number; top: number; right: number; bottom: number }[] = []
 
-    for (const card of cityCards.current) {
+    // Busiest first, so the card that matters most wins a crowded point.
+    for (const card of [...cityCards.current].sort((a, b) => b.group.count - a.group.count)) {
       const point = map.project(card.marker.getLngLat())
       const width = card.width || card.element.offsetWidth || 150
       const height = card.height || card.element.offsetHeight || 52
@@ -624,7 +641,22 @@ export default function MapView({
         point.y + height / 2 <= viewHeight - margin
       // MapLibre marks a marker hidden by the globe.
       const covered = card.element.classList.contains('maplibregl-marker-covered')
-      card.element.classList.toggle('is-culled', tooClose || !inside || covered)
+      const box = {
+        left: point.x - width / 2 - CARD_GAP,
+        top: point.y - height / 2 - CARD_GAP,
+        right: point.x + width / 2 + CARD_GAP,
+        bottom: point.y + height / 2 + CARD_GAP,
+      }
+      const crowded = placed.some(
+        (other) =>
+          box.left < other.right &&
+          box.right > other.left &&
+          box.top < other.bottom &&
+          box.bottom > other.top,
+      )
+      const hidden = tooClose || !inside || covered || crowded
+      card.element.classList.toggle('is-culled', hidden)
+      if (!hidden) placed.push(box)
       card.element.style.setProperty('--card-ox', '0px')
       card.element.style.setProperty('--card-oy', '0px')
     }
@@ -643,7 +675,7 @@ export default function MapView({
     for (const card of cityCards.current) card.marker.remove()
     cityCards.current = []
 
-    // Cities with the fewest roles are added first, so busy cities draw on top.
+    // Cards with the fewest roles are added first, so busy cards draw on top.
     for (const group of [...cityGroups].reverse()) {
       const label = jobCountLabel(group.count)
       const element = document.createElement('button')
@@ -651,7 +683,8 @@ export default function MapView({
       // Cards start hidden; the first layout pass shows the ones that fit.
       element.className = 'city-card is-culled'
       element.dataset.city = group.key
-      element.title = `${group.name}, ${group.country} · ${label}`
+      element.title =
+        group.scope === 'country' ? `${group.name} · ${label}` : `${group.name}, ${group.country} · ${label}`
       element.setAttribute('aria-label', `${group.name}, ${label}. Open the job list.`)
 
       const pill = document.createElement('span')

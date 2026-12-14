@@ -18,7 +18,7 @@ import {
 import { useAuth } from './lib/auth'
 import { EMPTY_FILTERS, filtersFromSearch, formatNumber } from './lib/filters'
 import type { Filters } from './lib/filters'
-import { cityKey } from './lib/cityCards'
+import { groupHasJob } from './lib/cityCards'
 import { isEnglishListing } from './lib/language'
 import type { CityGroup } from './lib/cityCards'
 import { JOB_LIST_LIMIT, jobRepository } from './lib/jobsRepository'
@@ -181,9 +181,10 @@ export default function MapScreen() {
   const companiesInView = useMemo(() => new Set(jobs.map((job) => job.company)).size, [jobs])
   const hiringNowCount = useMemo(() => jobs.filter((job) => job.hiringNow).length, [jobs])
 
-  // The jobs behind the open city card, in the same order the map groups them.
+  // The jobs behind the open card, city or country, in the same order the map
+  // groups them.
   const cityJobs = useMemo(
-    () => (openCity ? jobs.filter((job) => cityKey(job) === openCity.key) : []),
+    () => (openCity ? jobs.filter((job) => groupHasJob(job, openCity)) : []),
     [jobs, openCity],
   )
 

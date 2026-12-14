@@ -74,7 +74,10 @@ export default function CityJobsPanel({ city, jobs, onClose, unlocked, onRequire
           <div className="city-jobs-heading">
             <h2 className="city-jobs-title">{city.name}</h2>
             <p className="city-jobs-sub">
-              {city.country} · {formatNumber(ordered.length)} {ordered.length === 1 ? 'open role' : 'open roles'}
+              {/* A country card already names the country, so it is not
+                  repeated here. */}
+              {city.name === city.country ? '' : `${city.country} · `}
+              {formatNumber(ordered.length)} {ordered.length === 1 ? 'open role' : 'open roles'}
             </p>
           </div>
           <button type="button" className="preview-close" onClick={onClose} aria-label="Close job list">
