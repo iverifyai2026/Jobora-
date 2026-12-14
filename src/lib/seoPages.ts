@@ -17,6 +17,7 @@ export const SITE_EMAIL = 'jobora2026@gmail.com'
 export const SITE_UPDATED = '2026-12-13'
 
 export type PageKey =
+  | 'jobs'
   | 'home'
   | 'lists'
   | 'about'
@@ -46,6 +47,35 @@ export type SitePageContent = {
 
 export const SITE_PAGES: SitePageContent[] = [
   {
+    key: 'jobs',
+    path: '/',
+    navLabel: 'Jobs',
+    eyebrow: 'Global job board',
+    title: 'Green job opportunities from around the world.',
+    intro:
+      'The list starts with remote roles, then the roles that publish a salary. Every card shows the company and the location. Open an apply link with a free account.',
+    points: [
+      {
+        heading: 'Remote roles first',
+        text: 'Work from anywhere comes before the rest, so the list starts with the roles that have no commute.',
+      },
+      {
+        heading: 'Salary and place',
+        text: 'Each card shows the city and the country, and the salary when the employer publishes one.',
+      },
+      {
+        heading: 'Apply in one click',
+        text: 'The apply link is public. A free account opens it, and keeps the role while you sign up.',
+      },
+    ],
+    metaTitle: 'Jobora — green job opportunities from around the world',
+    metaDescription:
+      'Browse open roles from around the world. Remote roles come first, with the company, the city and the salary when the employer publishes it. Free to apply.',
+    priority: 1,
+    changeFrequency: 'daily',
+    index: true,
+  },
+  {
     key: 'home',
     path: '/home',
     navLabel: 'Job map',
@@ -67,10 +97,10 @@ export const SITE_PAGES: SitePageContent[] = [
         text: 'Browsing costs nothing. Make an account when you want the company details and the application link.',
       },
     ],
-    metaTitle: 'Jobora — the global job map of open roles',
+    metaTitle: 'The global job map of open roles | Jobora',
     metaDescription:
       'See open roles on a world map. Find hiring cities, companies and job titles by place, then open a city to read every role. Free to browse.',
-    priority: 1,
+    priority: 0.9,
     changeFrequency: 'daily',
     index: true,
   },

@@ -121,6 +121,71 @@ const NAME_A = [
 ]
 const NAME_B = ['Labs', 'AI', 'Systems', 'Health', 'Pay', 'Cloud', 'Studio', 'Works', 'Data', 'Finance', 'Logistics', 'Learning']
 
+/**
+ * Well-known employers. Demonstration listings use these names so the board
+ * and its company strip show familiar companies before the live database is
+ * connected. Every one of these roles is labelled as demonstration data.
+ */
+const BIG_COMPANIES = [
+  'Google',
+  'Amazon',
+  'Microsoft',
+  'Apple',
+  'Meta',
+  'Netflix',
+  'Spotify',
+  'Stripe',
+  'Shopify',
+  'Uber',
+  'Airbnb',
+  'Booking.com',
+  'Revolut',
+  'Monzo',
+  'Salesforce',
+  'Adobe',
+  'NVIDIA',
+  'OpenAI',
+  'GitHub',
+  'Atlassian',
+  'Canva',
+  'Figma',
+  'Klarna',
+  'Wise',
+  'SAP',
+  'IBM',
+  'Oracle',
+  'Intel',
+  'Cisco',
+  'PayPal',
+  'Cloudflare',
+  'Datadog',
+  'Intercom',
+  'Zalando',
+  'Bolt',
+  'Grab',
+  'Nubank',
+  'Rakuten',
+  'Samsung',
+  'Siemens',
+  'Unilever',
+  'Shell',
+  'HSBC',
+  'JPMorgan Chase',
+  'Goldman Sachs',
+  'Visa',
+  'Mastercard',
+  'Accenture',
+  'Deloitte',
+  'Tesla',
+  'Moderna',
+  'AstraZeneca',
+  'Sony',
+  'Infosys',
+  'Flipkart',
+  'Maersk',
+  'DHL',
+]
+
 function hash(str: string): number {
   let h = 2166136261
   for (let i = 0; i < str.length; i += 1) {
@@ -185,7 +250,11 @@ function buildJobsForCity(cityId: string, seed: number): Job[] {
     return `${pick(NAME_A)} ${pick(NAME_B)} ${usedCompanies.size}`
   }
 
-  const companyPool = Array.from({ length: Math.max(2, Math.ceil(count / 1.7)) }, companyName)
+  // About one listing in three carries a well-known employer, so the company
+  // strip has names a visitor recognises.
+  const companyPool = Array.from({ length: Math.max(2, Math.ceil(count / 1.7)) }, () =>
+    rnd() > 0.66 ? pick(BIG_COMPANIES) : companyName(),
+  )
 
   for (let i = 0; i < count; i += 1) {
     const role = pick(ROLES)
