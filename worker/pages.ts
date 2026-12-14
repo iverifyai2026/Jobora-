@@ -26,9 +26,6 @@ import { blogPostLinks, listPublishedBlogPosts } from './articles'
 import { escapeHtml } from './html'
 import type { Env } from './supabase'
 
-/** The tag Bing reads to confirm the site owner. */
-const BING_SITE_AUTH = '5AD2E8EA14447BEB2ACB1A7FBC52A8BF'
-
 /** Pages behind an account. They are never indexed. */
 const PRIVATE_PATHS = new Set([
   '/dashboard',
@@ -159,12 +156,6 @@ function headTags(head: DocumentHead): string {
     `<meta name="twitter:description" content="${description}" />`,
     `<meta name="twitter:image" content="${image}" />`,
   ]
-
-  // Bing checks the homepage with this tag. Every other page keeps its own
-  // head only, so the tag stays on the address Bing reads.
-  if (head.path === '/') {
-    tags.push(`<meta name="msvalidate.01" content="${BING_SITE_AUTH}" />`)
-  }
 
   if (head.jsonLd) {
     // A "</script>" inside a title must not close the block early.
