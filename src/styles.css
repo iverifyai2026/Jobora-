@@ -405,7 +405,9 @@ button {
   left: 0;
   min-width: 200px;
   max-height: 290px;
-  overflow: auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
   padding: 6px;
   background: var(--surface);
   border: 1px solid var(--line);
@@ -4155,6 +4157,11 @@ button {
 
 .jobs-filter-card {
   width: 100%;
+  max-height: calc(100dvh - 96px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-gutter: stable;
   padding: 14px;
   border: 1px solid var(--line);
   border-radius: 18px;
@@ -4199,6 +4206,12 @@ button {
 
 .jobs-filter-chips {
   gap: 8px;
+}
+
+/* The chosen value stays on one line; a long name never widens the card. */
+.jobs-filter-chips .chip-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .jobs-filter-foot {
