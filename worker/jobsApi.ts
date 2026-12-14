@@ -79,7 +79,12 @@ function mapRow(row: Record<string, unknown>): Job {
     country,
     lat,
     lng,
-    locationSource: lat !== null && lng !== null ? 'job-record' : 'unresolved',
+    locationSource:
+      row.location_source === 'city-record'
+        ? 'city-record'
+        : lat !== null && lng !== null
+          ? 'job-record'
+          : 'unresolved',
     employmentType: (row.employment_type_derived as Job['employmentType']) ?? null,
     workArrangement: (row.work_arrangement_derived as Job['workArrangement']) ?? null,
     role: (row.role as Job['role']) ?? null,

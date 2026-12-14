@@ -56,8 +56,15 @@ type Focus = { lat: number; lng: number; zoom: number; nonce: number }
  */
 const CITY_CARD_MAX_ZOOM = 6.2
 
-/** Cards drawn at the same time. Enough to read the map, few enough to stay calm. */
-const MAX_VISIBLE_CARDS = 16
+/**
+ * Jobs that share one point are spread over a small ring around it, so each job
+ * keeps its own dot instead of hiding under the next one. The radius grows with
+ * the square root of the count, so the dots keep roughly the same gap.
+ */
+const SHARED_POINT_SPREAD = 0.0016
+const SHARED_POINT_MAX_SPREAD = 0.01
+/** The golden angle, so neighbouring dots never line up. */
+const GOLDEN_ANGLE = 2.399963
 
 /** One city card on the map, with the handle that moves and removes it. */
 type CityCard = {
@@ -108,8 +115,6 @@ type MapPalette = {
   labelHalo: string
   pointFill: string
   pointStroke: string
-  clusterStroke: string
-  clusterInk: string
   selectedFill: string
   selectedStroke: string
   selectedOpacity: number
@@ -137,8 +142,6 @@ const MAP_PALETTES: Record<ColorTheme, MapPalette> = {
     labelHalo: 'rgba(3, 6, 5, 0.92)',
     pointFill: '#c6ff3f',
     pointStroke: '#04120a',
-    clusterStroke: 'rgba(198, 255, 63, 0.35)',
-    clusterInk: '#0a1206',
     selectedFill: '#ffffff',
     selectedStroke: '#c6ff3f',
     selectedOpacity: 0.18,
@@ -164,8 +167,6 @@ const MAP_PALETTES: Record<ColorTheme, MapPalette> = {
     labelHalo: 'rgba(247, 250, 244, 0.95)',
     pointFill: '#a9e521',
     pointStroke: '#2c4a12',
-    clusterStroke: 'rgba(78, 122, 22, 0.3)',
-    clusterInk: '#0a1206',
     selectedFill: '#0d1712',
     selectedStroke: '#4a8700',
     selectedOpacity: 0.16,
@@ -287,20 +288,17 @@ function applyJoboraTheme(map: maplibregl.Map, palette: MapPalette) {
   // Job layers are created once, so restyle them alongside the basemap.
   setPaint(map, 'job-points', 'circle-color', palette.pointFill)
   setPaint(map, 'job-points', 'circle-stroke-color', palette.pointStroke)
-  setPaint(map, 'job-clusters', 'circle-stroke-color', palette.clusterStroke)
-  setPaint(map, 'job-cluster-count', 'text-color', palette.clusterInk)
   setPaint(map, 'job-selected', 'circle-color', palette.selectedFill)
   setPaint(map, 'job-selected', 'circle-opacity', palette.selectedOpacity)
   setPaint(map, 'job-selected', 'circle-stroke-color', palette.selectedStroke)
 }
 
 function addJobLayers(map: maplibregl.Map, palette: MapPalette) {
+  // One dot per job. No clustering: a visitor sees every role at its own place,
+  // and jobs that share a point are spread out before they reach the map.
   map.addSource(JOBS_SOURCE, {
     type: 'geojson',
     data: EMPTY,
-    cluster: true,
-    clusterRadius: 48,
-    clusterMaxZoom: 12,
     promoteId: 'id',
   })
 
@@ -308,7 +306,6 @@ function addJobLayers(map: maplibregl.Map, palette: MapPalette) {
     id: 'job-glow',
     type: 'circle',
     source: JOBS_SOURCE,
-    filter: ['!', ['has', 'point_count']],
     paint: {
       'circle-radius': 13,
       'circle-color': '#c6ff3f',
@@ -319,44 +316,9 @@ function addJobLayers(map: maplibregl.Map, palette: MapPalette) {
   })
 
   map.addLayer({
-    id: 'job-clusters',
-    type: 'circle',
-    source: JOBS_SOURCE,
-    filter: ['has', 'point_count'],
-    paint: {
-      'circle-color': ['step', ['get', 'point_count'], '#c6ff3f', 12, '#a8f52a', 60, '#7fdc14'],
-      'circle-radius': ['step', ['get', 'point_count'], 16, 12, 20, 60, 26],
-      // The city cards already say how busy a place is, so the cluster bubbles
-      // wait until the cards have stepped aside.
-      'circle-opacity': ['interpolate', ['linear'], ['zoom'], 5.4, 0, 6.4, 0.92],
-      'circle-stroke-color': palette.clusterStroke,
-      'circle-stroke-width': 6,
-      'circle-stroke-opacity': ['interpolate', ['linear'], ['zoom'], 5.4, 0, 6.4, 0.25],
-    },
-  })
-
-  map.addLayer({
-    id: 'job-cluster-count',
-    type: 'symbol',
-    source: JOBS_SOURCE,
-    filter: ['has', 'point_count'],
-    layout: {
-      'text-field': ['get', 'point_count_abbreviated'],
-      'text-size': 12,
-      'text-font': ['Noto Sans Bold'],
-      'text-allow-overlap': true,
-    },
-    paint: {
-      'text-color': palette.clusterInk,
-      'text-opacity': ['interpolate', ['linear'], ['zoom'], 5.4, 0, 6.4, 1],
-    },
-  })
-
-  map.addLayer({
     id: 'job-points',
     type: 'circle',
     source: JOBS_SOURCE,
-    filter: ['!', ['has', 'point_count']],
     paint: {
       'circle-radius': 6,
       'circle-color': palette.pointFill,
@@ -517,18 +479,6 @@ export default function MapView({
     map.on('move', scheduleLayout)
     map.on('zoom', scheduleLayout)
 
-    map.on('click', 'job-clusters', (event) => {
-      const feature = event.features?.[0]
-      if (!feature) return
-      const clusterId = feature.properties?.cluster_id as number | undefined
-      const coordinates = (feature.geometry as Point).coordinates as [number, number]
-      if (clusterId === undefined) return
-      const source = map.getSource(JOBS_SOURCE) as maplibregl.GeoJSONSource
-      source.getClusterExpansionZoom(clusterId).then((zoom) => {
-        map.easeTo({ center: coordinates, zoom, duration: 500 })
-      })
-    })
-
     map.on('click', 'job-points', (event) => {
       const feature = event.features?.[0]
       const id = feature?.properties?.id as string | undefined
@@ -537,7 +487,7 @@ export default function MapView({
       if (job) selectRef.current(job)
     })
 
-    for (const layer of ['job-clusters', 'job-points']) {
+    for (const layer of ['job-points']) {
       map.on('mouseenter', layer, () => {
         map.getCanvas().style.cursor = 'pointer'
       })
@@ -575,12 +525,22 @@ export default function MapView({
 
   const collection = useMemo<FeatureCollection<Point>>(() => {
     const features: FeatureCollection<Point>['features'] = []
+    // Jobs that share one point would hide each other, so they are laid out on
+    // a small spiral around it. Each job keeps its own dot near its own city.
+    const shared = new Map<string, Job[]>()
     for (const job of jobs) {
       if (job.lat === null || job.lng === null) continue
+      const key = `${job.lat.toFixed(4)},${job.lng.toFixed(4)}`
+      const list = shared.get(key)
+      if (list) list.push(job)
+      else shared.set(key, [job])
+    }
+
+    const add = (job: Job, lng: number, lat: number) => {
       features.push({
         type: 'Feature',
         id: job.id,
-        geometry: { type: 'Point', coordinates: [job.lng, job.lat] },
+        geometry: { type: 'Point', coordinates: [lng, lat] },
         properties: {
           id: job.id,
           title: job.title,
@@ -593,6 +553,28 @@ export default function MapView({
         },
       })
     }
+
+    for (const list of shared.values()) {
+      const first = list[0]
+      if (list.length === 1) {
+        add(first, first.lng as number, first.lat as number)
+        continue
+      }
+      const lat = first.lat as number
+      const lng = first.lng as number
+      const radius = Math.min(
+        SHARED_POINT_MAX_SPREAD,
+        SHARED_POINT_SPREAD * Math.sqrt(list.length),
+      )
+      // Longitude degrees are shorter away from the equator, so widen them.
+      const lngScale = 1 / Math.max(0.25, Math.cos((lat * Math.PI) / 180))
+      list.forEach((job, index) => {
+        const angle = index * GOLDEN_ANGLE
+        const distance = radius * Math.sqrt((index + 1) / list.length)
+        add(job, lng + distance * Math.cos(angle) * lngScale, lat + distance * Math.sin(angle))
+      })
+    }
+
     return { type: 'FeatureCollection', features }
   }, [jobs])
 
@@ -617,142 +599,34 @@ export default function MapView({
    * of the map, and never more than MAX_VISIBLE_CARDS at once. The rest wait
    * hidden and appear when the globe turns their way.
    */
+  /**
+   * Every city card sits on its own city. Cards are no longer nudged aside or
+   * dropped when they touch: a visitor sees each city at its true place. Only
+   * a card outside the frame, or on the far side of the globe, is hidden.
+   */
   const layoutCards = () => {
     const map = mapRef.current
     if (!map || cityCards.current.length === 0) return
     const tooClose = map.getZoom() > CITY_CARD_MAX_ZOOM
-    // On the globe (mobile and small tablets) every card in the visible part
-    // of the sphere stays on screen; only the far side of the globe is hidden.
-    const showAllOnGlobe = !flatRef.current
     const canvas = map.getCanvas()
     const viewWidth = canvas.clientWidth
     const viewHeight = canvas.clientHeight
     const margin = 6
-    // The filter card floats over the map. A card under it would peek through
-    // the gaps between the chips, so keep the whole band clear.
-    const bar = document.querySelector('.filterbar')
-    const barBottom = bar
-      ? bar.getBoundingClientRect().bottom - canvas.getBoundingClientRect().top + 8
-      : 0
-    const placed: Array<{ left: number; right: number; top: number; bottom: number }> = []
-    const byCount = [...cityCards.current].sort((a, b) => b.group.count - a.group.count)
-    // The note, the legend and the credits float over the bottom edge, so a
-    // card there would sit behind them.
-    const canvasBox = canvas.getBoundingClientRect()
-    const bottomLimit = ['.data-note', '.map-legend', '.map-credit']
-      .map((selector) => document.querySelector(selector))
-      .reduce((limit, element) => {
-        if (!element) return limit
-        return Math.min(limit, element.getBoundingClientRect().top - canvasBox.top - 8)
-      }, viewHeight - margin)
 
-    // On the globe every card in view stays visible. Cards that sit on top of
-    // each other are nudged apart so they keep their city's place instead of
-    // piling up, while never leaving the visible part of the sphere.
-    const nudgeRadii = [0, 14, 28, 42]
-    const nudgeAngles = [0, 45, 90, 135, 180, 225, 270, 315].map((deg) => (deg * Math.PI) / 180)
-
-    for (const card of byCount) {
+    for (const card of cityCards.current) {
       const point = map.project(card.marker.getLngLat())
       const width = card.width || card.element.offsetWidth || 150
       const height = card.height || card.element.offsetHeight || 52
-
-      let chosenOx = 0
-      let chosenOy = 0
-      let chosenBox = {
-        left: point.x - width / 2,
-        right: point.x + width / 2,
-        top: point.y - height / 2,
-        bottom: point.y + height / 2,
-      }
-      let resolved = false
-
-      if (showAllOnGlobe) {
-        outer: for (const radius of nudgeRadii) {
-          const angles = radius === 0 ? [0] : nudgeAngles
-          for (const angle of angles) {
-            const ox = radius === 0 ? 0 : Math.round(Math.cos(angle) * radius)
-            const oy = radius === 0 ? 0 : Math.round(Math.sin(angle) * radius)
-            const box = {
-              left: point.x - width / 2 + ox,
-              right: point.x + width / 2 + ox,
-              top: point.y - height / 2 + oy,
-              bottom: point.y + height / 2 + oy,
-            }
-            const inside =
-              box.left >= margin &&
-              box.right <= viewWidth - margin &&
-              box.top >= Math.max(margin, barBottom) &&
-              box.bottom <= Math.min(viewHeight - margin, bottomLimit)
-            const overlaps = placed.some(
-              (other) =>
-                box.left < other.right + 8 &&
-                box.right + 8 > other.left &&
-                box.top < other.bottom + 6 &&
-                box.bottom + 6 > other.top,
-            )
-            if (inside && !overlaps) {
-              chosenOx = ox
-              chosenOy = oy
-              chosenBox = box
-              resolved = true
-              break outer
-            }
-          }
-        }
-        if (!resolved) {
-          // Nothing fits without overlap. Keep the card at its city and let it
-          // show anyway, so every city keeps its own place on the map. The
-          // overlap is brief: the visitor can zoom out a step and the cards
-          // fall back into their own spots.
-          chosenOx = 0
-          chosenOy = 0
-          chosenBox = {
-            left: point.x - width / 2,
-            right: point.x + width / 2,
-            top: point.y - height / 2,
-            bottom: point.y + height / 2,
-          }
-        }
-      } else {
-        // A wide screen shows a flat map, so the visitor reads the cards at
-        // the true city positions. No offset there.
-        chosenBox = {
-          left: point.x - width / 2,
-          right: point.x + width / 2,
-          top: point.y - height / 2,
-          bottom: point.y + height / 2,
-        }
-      }
-
-      const box = chosenBox
       const inside =
-        box.left >= margin &&
-        box.right <= viewWidth - margin &&
-        box.top >= Math.max(margin, barBottom) &&
-        box.bottom <= Math.min(viewHeight - margin, bottomLimit)
-      const overlaps = showAllOnGlobe
-        ? false
-        : placed.some(
-            (other) =>
-              box.left < other.right + 8 &&
-              box.right + 8 > other.left &&
-              box.top < other.bottom + 6 &&
-              box.bottom + 6 > other.top,
-          )
-      // MapLibre marks a marker hidden by the globe; it must not take a slot.
+        point.x - width / 2 >= margin &&
+        point.x + width / 2 <= viewWidth - margin &&
+        point.y - height / 2 >= margin &&
+        point.y + height / 2 <= viewHeight - margin
+      // MapLibre marks a marker hidden by the globe.
       const covered = card.element.classList.contains('maplibregl-marker-covered')
-      const show =
-        !tooClose &&
-        inside &&
-        !overlaps &&
-        !covered &&
-        (showAllOnGlobe || placed.length < MAX_VISIBLE_CARDS)
-      card.element.classList.toggle('is-culled', !show)
-      // Keep the card visually near its city while avoiding overlap.
-      card.element.style.setProperty('--card-ox', `${chosenOx}px`)
-      card.element.style.setProperty('--card-oy', `${chosenOy}px`)
-      if (show) placed.push(box)
+      card.element.classList.toggle('is-culled', tooClose || !inside || covered)
+      card.element.style.setProperty('--card-ox', '0px')
+      card.element.style.setProperty('--card-oy', '0px')
     }
   }
 

@@ -44,7 +44,7 @@ export type Job = {
   country: string
   lat: number | null
   lng: number | null
-  locationSource: 'job-record' | 'unresolved'
+  locationSource: 'job-record' | 'city-record' | 'unresolved'
   employmentType: EmploymentType | null
   workArrangement: WorkArrangement | null
   role: Role | null
