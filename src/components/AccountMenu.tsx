@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { LayoutDashboard, LogOut, PenLine } from 'lucide-react'
+import { LayoutDashboard, LogIn, LogOut, PenLine } from 'lucide-react'
 import { isAdmin } from '../lib/articles'
 import { displayName, initialsFor, useAuth } from '../lib/auth'
 import { useRouter } from '../lib/router'
@@ -33,7 +33,7 @@ export default function AccountMenu() {
   if (!user) {
     return (
       <div className="auth-actions">
-        <Button variant="ghost" size="sm" onClick={() => navigate('/login')}>
+        <Button variant="ghost" size="sm" icon={<LogIn size={15} aria-hidden="true" />} onClick={() => navigate('/login')}>
           Sign in
         </Button>
         <Button variant="primary" size="sm" onClick={() => navigate('/signup')}>

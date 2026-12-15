@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Globe, List } from 'lucide-react'
+import { Globe, List, TriangleAlert } from 'lucide-react'
 import CityJobsPanel from './components/CityJobsPanel'
 import FilterBar from './components/FilterBar'
 import JobListView from './components/JobListView'
@@ -314,7 +314,8 @@ export default function MapScreen() {
 
         {error && (
           <div className="map-error" role="alert">
-            {error}
+            <TriangleAlert size={15} aria-hidden="true" />
+            <span>{error}</span>
           </div>
         )}
 

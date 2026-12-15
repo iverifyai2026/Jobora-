@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Globe } from 'lucide-react'
-import { ApplyAction, Button, JobCard, JobListSkeleton } from '../components/ui'
+import { Globe, SearchX, TriangleAlert } from 'lucide-react'
+import { ApplyAction, Button, EmptyState, JobCard, JobListSkeleton } from '../components/ui'
 import type { Job } from '../data/jobs'
 import { useAuth } from '../lib/auth'
 import {
@@ -14,7 +14,7 @@ import {
   otherCityPages,
 } from '../lib/cityPages'
 import type { CityPage } from '../lib/cityPages'
-import { EMPTY_FILTERS, relativePosted } from '../lib/filters'
+import { EMPTY_FILTERS } from '../lib/filters'
 import { jobRepository } from '../lib/jobsRepository'
 import { useRouter } from '../lib/router'
 import { applyMeta } from '../lib/seo'
@@ -91,13 +91,15 @@ export default function CityJobsPage({ city }: { city: CityPage }) {
         )}
 
         {state === 'error' && (
-          <p className="site-page-note">
+          <EmptyState tone="error" icon={<TriangleAlert size={20} />}>
             Could not load the roles in {city.name} now. Open the map to try again.
-          </p>
+          </EmptyState>
         )}
 
         {state === 'ready' && jobs.length === 0 && (
-          <p className="site-page-note">No role with a map pin here right now. The job list has roles with and without a pin.</p>
+          <EmptyState icon={<SearchX size={20} />}>
+            No role with a map pin here right now. The job list has roles with and without a pin.
+          </EmptyState>
         )}
 
         {jobs.length > 0 && (
@@ -106,9 +108,7 @@ export default function CityJobsPage({ city }: { city: CityPage }) {
               <JobCard
                 key={job.id}
                 headingLevel={2}
-                location={false}
                 job={job}
-                facts={[{ label: 'Posted', value: relativePosted(job.postedDaysAgo) }]}
                 action={
                   <ApplyAction job={job} unlocked={unlocked} onRequireAuth={() => navigate('/signup')} />
                 }

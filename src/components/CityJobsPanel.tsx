@@ -1,9 +1,9 @@
 import { useMemo } from 'react'
-import { ArrowUpRight, Lock } from 'lucide-react'
+import { ArrowUpRight, Inbox, Lock } from 'lucide-react'
 import type { Job } from '../data/jobs'
 import type { CityGroup } from '../lib/cityCards'
-import { formatNumber, relativePosted } from '../lib/filters'
-import { Button, JobCard, Modal } from './ui'
+import { formatNumber } from '../lib/filters'
+import { Button, EmptyState, JobCard, Modal } from './ui'
 
 type Props = {
   city: CityGroup
@@ -51,26 +51,13 @@ export default function CityJobsPanel({ city, jobs, onClose, unlocked, onRequire
 
       <div className="city-jobs-list">
         {ordered.length === 0 && (
-          <p className="city-jobs-empty">No roles in this city match the current filters.</p>
+          <EmptyState icon={<Inbox size={20} />}>
+            No roles in this city match the current filters.
+          </EmptyState>
         )}
 
         {ordered.map((job) => (
-          <JobCard
-            key={job.id}
-            compact
-            location={false}
-            job={job}
-            tags={[
-              ...(job.employmentType ? [{ label: job.employmentType, tone: 'accent' as const }] : []),
-              ...(job.workArrangement ? [{ label: job.workArrangement }] : []),
-              ...(job.seniority ? [{ label: job.seniority }] : []),
-              ...(job.role ? [{ label: job.role }] : []),
-            ]}
-            facts={[
-              { label: 'Salary', value: job.salary ?? 'Not disclosed' },
-              { label: 'Posted', value: relativePosted(job.postedDaysAgo) },
-            ]}
-          >
+          <JobCard key={job.id} compact job={job}>
             {unlocked ? (
               <div className="city-job-open">
                 <Button

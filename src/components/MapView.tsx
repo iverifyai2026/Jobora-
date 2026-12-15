@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { MapPinOff } from 'lucide-react'
 import maplibregl from 'maplibre-gl'
 import type { FeatureCollection, Point } from 'geojson'
 import type { Job } from '../data/jobs'
@@ -776,9 +777,14 @@ export default function MapView({
       )}
 
       {!loading && jobs.length === 0 && (
-        <div className="map-empty">
-          <strong>No open roles in this area</strong>
-          <span>Pan the map or clear a filter to see more jobs.</span>
+        <div className="map-empty" role="status">
+          <span className="map-empty-icon" aria-hidden="true">
+            <MapPinOff size={18} />
+          </span>
+          <span className="map-empty-copy">
+            <strong>No open roles in this area</strong>
+            <span>Pan the map or clear a filter to see more jobs.</span>
+          </span>
         </div>
       )}
     </div>

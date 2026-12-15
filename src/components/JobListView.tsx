@@ -1,8 +1,8 @@
 import type { CSSProperties } from 'react'
-import { ArrowUpRight } from 'lucide-react'
+import { ArrowUpRight, FilterX, TriangleAlert } from 'lucide-react'
 import type { Job } from '../data/jobs'
 import { formatNumber } from '../lib/filters'
-import { ApplyAction, Button, JobCard, JobListSkeleton } from './ui'
+import { ApplyAction, Button, EmptyState, JobCard, JobListSkeleton } from './ui'
 
 type Props = {
   jobs: Job[]
@@ -50,23 +50,33 @@ export default function JobListView({
         {loading && jobs.length === 0 && (
           <div role="status">
             <span className="sr-only">Loading roles</span>
-            <JobListSkeleton count={4} />
+            <JobListSkeleton count={5} />
           </div>
         )}
 
-        {!loading && error && <p className="job-list-state is-error">{error}</p>}
-
-        {!loading && !error && jobs.length === 0 && (
-          <p className="job-list-state">No roles match these filters. Clear a filter to see more.</p>
+        {!loading && error && (
+          <EmptyState tone="error" icon={<TriangleAlert size={20} />}>
+            {error}
+          </EmptyState>
         )}
 
-        {jobs.map((job) => (
-          <JobCard
-            key={job.id}
-            job={job}
-            action={<ApplyAction job={job} unlocked={unlocked} onRequireAuth={onRequireAuth} />}
-          />
-        ))}
+        {!loading && !error && jobs.length === 0 && (
+          <EmptyState icon={<FilterX size={20} />}>
+            No roles match these filters. Clear a filter to see more.
+          </EmptyState>
+        )}
+
+        {jobs.length > 0 && (
+          <div className="job-list-grid">
+            {jobs.map((job) => (
+              <JobCard
+                key={job.id}
+                job={job}
+                action={<ApplyAction job={job} unlocked={unlocked} onRequireAuth={onRequireAuth} />}
+              />
+            ))}
+          </div>
+        )}
       </div>
 
       {!unlocked && jobs.length > 0 && (

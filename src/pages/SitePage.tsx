@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
-import { Globe } from 'lucide-react'
+import { ArrowUpRight, CalendarDays, Check, FileText, TriangleAlert } from 'lucide-react'
 import ArticleBody from '../components/ArticleBody'
-import { Button, Skeleton } from '../components/ui'
+import SiteHeader from '../components/SiteHeader'
+import { Button, Chip, EmptyState, Skeleton } from '../components/ui'
 import { articleDate, articlePath, listArticles } from '../lib/articles'
 import type { Article, ArticleSection } from '../lib/articles'
 import { useRouter } from '../lib/router'
@@ -41,23 +42,25 @@ export default function SitePage({ slug }: { slug: Slug }) {
 
   return (
     <div className="site-page">
-      <div className="site-page-inner">
-        <a className="brand site-page-brand" href="/home" aria-label="Jobora home">
-          <span className="brand-mark" aria-hidden="true">
-            <Globe size={18} strokeWidth={1.7} />
-          </span>
-          <span className="brand-name">jobora</span>
-        </a>
+      <SiteHeader />
 
-        <p className="site-page-eyebrow">{content.eyebrow}</p>
-        <h1 className="site-page-title">{content.title}</h1>
-        <p className="site-page-intro">{content.intro}</p>
+      <div className="site-page-inner">
+        <section className="site-hero ui-card">
+          <p className="site-page-eyebrow">{content.eyebrow}</p>
+          <h1 className="site-page-title">{content.title}</h1>
+          <p className="site-page-intro">{content.intro}</p>
+        </section>
 
         <ul className="site-page-points">
           {content.points.map((point) => (
             <li key={point.heading}>
-              <strong>{point.heading}</strong>
-              <span>{point.text}</span>
+              <span className="site-point-icon" aria-hidden="true">
+                <Check size={15} />
+              </span>
+              <div className="site-point-copy">
+                <strong>{point.heading}</strong>
+                <span>{point.text}</span>
+              </div>
             </li>
           ))}
         </ul>
@@ -65,23 +68,30 @@ export default function SitePage({ slug }: { slug: Slug }) {
         {section && articlesState === 'loading' && articles.length === 0 && (
           <div className="site-articles" role="status">
             <span className="sr-only">Loading articles…</span>
-            {[0, 1].map((index) => (
-              <div className="site-article" key={index} aria-hidden="true">
+            {[0, 1, 2].map((index) => (
+              <div className="site-article site-article-skeleton" key={index} aria-hidden="true">
                 <Skeleton width={120} height={10} />
                 <Skeleton width="62%" height={18} />
                 <Skeleton width="90%" height={12} />
+                <Skeleton width="42%" height={12} />
               </div>
             ))}
           </div>
         )}
 
         {section && articlesState === 'error' && (
-          <p className="site-page-note">Could not load the articles now. Reload the page to try again.</p>
+          <EmptyState tone="error" icon={<TriangleAlert size={20} />}>
+            Could not load the articles now. Reload the page to try again.
+          </EmptyState>
+        )}
+
+        {section === 'blog' && articlesState === 'ready' && articles.length === 0 && (
+          <EmptyState icon={<FileText size={20} />}>No posts yet. Check back soon.</EmptyState>
         )}
 
         {/* A blog post has its own address and page, so the blog lists links. */}
         {section === 'blog' && articles.length > 0 && (
-          <section className="site-articles" aria-label="Blog posts">
+          <section className="site-articles site-blog-grid" aria-label="Blog posts">
             {articles.map((article) => (
               <a
                 className="site-article site-article-link"
@@ -93,11 +103,19 @@ export default function SitePage({ slug }: { slug: Slug }) {
                 }}
               >
                 <p className="site-article-date">
+                  <CalendarDays size={13} aria-hidden="true" />
                   {articleDate(article.created_at)}
-                  {!article.published && <span className="site-article-draft">Draft</span>}
+                  {!article.published && (
+                    <Chip tone="accent" className="site-article-draft">
+                      Draft
+                    </Chip>
+                  )}
                 </p>
                 <h2 className="site-article-title">{article.title}</h2>
                 {article.summary && <p className="site-article-summary">{article.summary}</p>}
+                <span className="site-article-arrow" aria-hidden="true">
+                  <ArrowUpRight size={16} />
+                </span>
               </a>
             ))}
           </section>
@@ -108,8 +126,13 @@ export default function SitePage({ slug }: { slug: Slug }) {
             {articles.map((article) => (
               <article className="site-article" key={article.id}>
                 <p className="site-article-date">
+                  <CalendarDays size={13} aria-hidden="true" />
                   {articleDate(article.created_at)}
-                  {!article.published && <span className="site-article-draft">Draft</span>}
+                  {!article.published && (
+                    <Chip tone="accent" className="site-article-draft">
+                      Draft
+                    </Chip>
+                  )}
                 </p>
                 <h2 className="site-article-title">{article.title}</h2>
                 {article.summary && <p className="site-article-summary">{article.summary}</p>}
@@ -119,7 +142,7 @@ export default function SitePage({ slug }: { slug: Slug }) {
           </section>
         )}
 
-        <Button variant="primary" className="site-page-cta" onClick={() => navigate('/home')}>
+        <Button variant="primary" size="lg" className="site-page-cta" onClick={() => navigate('/home')}>
           Back to the map
         </Button>
 

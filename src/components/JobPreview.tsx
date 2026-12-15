@@ -1,7 +1,7 @@
-import { ArrowUpRight, Lock, MapPin, X } from 'lucide-react'
+import { ArrowUpRight, Banknote, Lock, MapPin, X } from 'lucide-react'
 import type { Job } from '../data/jobs'
 import { relativePosted } from '../lib/filters'
-import { Button, Chip } from './ui'
+import { Button, Chip, CompanyLogo } from './ui'
 
 type Props = {
   job: Job
@@ -11,21 +11,13 @@ type Props = {
   onRequireAuth: (job: Job) => void
 }
 
-function companyColor(name: string): string {
-  let hue = 0
-  for (let i = 0; i < name.length; i += 1) {
-    hue = (hue * 31 + name.charCodeAt(i)) % 360
-  }
-  return `hsl(${hue} 32% 26%)`
-}
-
 export default function JobPreview({ job, onClose, unlocked, onRequireAuth }: Props) {
+  const remote = job.workArrangement === 'Remote'
+
   return (
     <aside className="job-preview ui-card" aria-label={`${job.title} at ${job.company}`}>
       <div className="preview-head">
-        <span className="preview-logo" style={{ background: companyColor(job.company) }}>
-          {job.company.charAt(0)}
-        </span>
+        <CompanyLogo name={job.company} size="lg" />
         <div className="preview-heading">
           <h2 className="preview-title">{job.title}</h2>
           <p className="preview-company">{job.company}</p>
@@ -40,30 +32,35 @@ export default function JobPreview({ job, onClose, unlocked, onRequireAuth }: Pr
         />
       </div>
 
-      <p className="preview-location">
-        <MapPin size={14} aria-hidden="true" />
-        {[job.city, job.country].filter(Boolean).join(', ')}
-      </p>
+      <div className="preview-meta">
+        <p className="preview-location">
+          <MapPin size={14} aria-hidden="true" />
+          {[job.city, job.country].filter(Boolean).join(', ')}
+        </p>
+        {remote && <Chip tone="accent">Remote</Chip>}
+      </div>
 
       <div className="preview-tags">
         {job.employmentType && <Chip tone="accent">{job.employmentType}</Chip>}
-        {job.workArrangement && <Chip>{job.workArrangement}</Chip>}
+        {job.workArrangement && !remote && <Chip>{job.workArrangement}</Chip>}
         {job.seniority && <Chip>{job.seniority}</Chip>}
         {job.industry && <Chip>{job.industry}</Chip>}
       </div>
 
+      <div className="preview-salary">
+        <Banknote size={16} aria-hidden="true" />
+        <span>Salary</span>
+        <strong className={job.salary ? '' : 'is-empty'}>{job.salary ?? 'Not disclosed'}</strong>
+      </div>
+
       <dl className="preview-facts">
         <div>
-          <dt>Salary</dt>
-          <dd>{job.salary ?? 'Not disclosed'}</dd>
+          <dt>Role</dt>
+          <dd>{job.role ?? '—'}</dd>
         </div>
         <div>
           <dt>Posted</dt>
           <dd>{relativePosted(job.postedDaysAgo)}</dd>
-        </div>
-        <div>
-          <dt>Role</dt>
-          <dd>{job.role ?? '—'}</dd>
         </div>
       </dl>
 
