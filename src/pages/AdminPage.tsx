@@ -7,8 +7,8 @@ import { ARTICLE_SECTIONS, deleteArticle, isAdmin, listArticles, saveArticle } f
 import type { Article, ArticleSection } from '../lib/articles'
 import { useAuth } from '../lib/auth'
 import { useRouter } from '../lib/router'
-import { DEFAULT_CTA, DEFAULT_FOOTER_LINKS, getFooterLinks, getHomepageCta, saveFooterLinks, saveHomepageCta } from '../lib/siteContent'
-import type { FooterLink, HomepageCta } from '../lib/siteContent'
+import { DEFAULT_CTA, DEFAULT_FOOTER_LINKS, DEFAULT_HERO, getFooterLinks, getHomepageCta, getHomepageHero, saveFooterLinks, saveHomepageCta, saveHomepageHero } from '../lib/siteContent'
+import type { FooterLink, HomepageCta, HomepageHero } from '../lib/siteContent'
 
 /**
  * The article editor. Only the owner account reaches it, and the database
@@ -34,6 +34,7 @@ export default function AdminPage() {
 
   const [mode, setMode] = useState<'articles' | 'site'>('articles')
   const [cta, setCta] = useState<HomepageCta>(DEFAULT_CTA)
+  const [hero, setHero] = useState<HomepageHero>(DEFAULT_HERO)
   const [footerLinks, setFooterLinks] = useState<FooterLink[]>(DEFAULT_FOOTER_LINKS)
   const [siteLoading, setSiteLoading] = useState(false)
   const [siteSaving, setSiteSaving] = useState(false)
@@ -62,10 +63,11 @@ export default function AdminPage() {
     if (!admin || mode !== 'site') return
     let cancelled = false
     setSiteLoading(true)
-    Promise.all([getHomepageCta(), getFooterLinks()])
-      .then(([nextCta, nextLinks]) => {
+    Promise.all([getHomepageCta(), getHomepageHero(), getFooterLinks()])
+      .then(([nextCta, nextHero, nextLinks]) => {
         if (cancelled) return
         setCta(nextCta)
+        setHero(nextHero)
         setFooterLinks(nextLinks)
       })
       .catch((reason: unknown) => {
@@ -112,8 +114,14 @@ export default function AdminPage() {
   async function onSaveSite() {
     if (siteSaving) return
     setSiteSaving(true)
+    const heroResult = await saveHomepageHero(hero)
     const ctaResult = await saveHomepageCta(cta)
     const linksResult = await saveFooterLinks(footerLinks)
+    if (!heroResult.ok) {
+      toast(heroResult.message ?? 'Could not save the hero text.', 'error')
+      setSiteSaving(false)
+      return
+    }
     setSiteSaving(false)
     if (!ctaResult.ok) {
       toast(ctaResult.message ?? 'Could not save the call to action.', 'error')
@@ -404,6 +412,44 @@ export default function AdminPage() {
         {mode === 'site' && (
           <section className="dash-card ui-card">
             <header className="dash-card-head">
+              <div>
+                <h2 className="dash-card-title">Homepage hero</h2>
+                <p className="dash-card-note">The heading and lead text at the top of the home page.</p>
+              </div>
+            </header>
+
+            {siteLoading ? (
+              <p className="dash-empty">Loading…</p>
+            ) : (
+              <div className="dash-form">
+                <Input
+                  id="hero-eyebrow"
+                  label="Eyebrow"
+                  type="text"
+                  maxLength={60}
+                  value={hero.eyebrow}
+                  onChange={(event) => setHero((prev) => ({ ...prev, eyebrow: event.target.value }))}
+                />
+                <Input
+                  id="hero-hook"
+                  label="Heading"
+                  type="text"
+                  maxLength={160}
+                  value={hero.hook}
+                  onChange={(event) => setHero((prev) => ({ ...prev, hook: event.target.value }))}
+                />
+                <Textarea
+                  id="hero-lead"
+                  label="Lead text"
+                  rows={4}
+                  maxLength={400}
+                  value={hero.lead}
+                  onChange={(event) => setHero((prev) => ({ ...prev, lead: event.target.value }))}
+                />
+              </div>
+            )}
+
+            <header className="dash-card-head" style={{ marginTop: 24 }}>
               <div>
                 <h2 className="dash-card-title">Homepage call to action</h2>
                 <p className="dash-card-note">Text on the card in the top right of the home page.</p>

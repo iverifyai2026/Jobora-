@@ -7,6 +7,12 @@ export type HomepageCta = {
   note: string
 }
 
+export type HomepageHero = {
+  eyebrow: string
+  hook: string
+  lead: string
+}
+
 export type FooterLink = {
   label: string
   url: string
@@ -17,6 +23,12 @@ export const DEFAULT_CTA: HomepageCta = {
   text: 'One account opens every application link and the company details behind it.',
   buttonLabel: 'Unlock apply links',
   note: 'Free to join · No card · Cancel any time',
+}
+
+export const DEFAULT_HERO: HomepageHero = {
+  eyebrow: 'Live roles worldwide',
+  hook: 'Green job opportunities from around the world.',
+  lead: 'Well-known employers come first, then remote roles. Every card shows the company, the city and the salary when the employer publishes it. Open the apply link with a free account.',
 }
 
 export const DEFAULT_FOOTER_LINKS: FooterLink[] = [
@@ -53,6 +65,28 @@ export async function saveHomepageCta(input: HomepageCta): Promise<{ ok: boolean
     .from('site_content')
     .upsert(
       { key: 'homepage_cta', value: input, updated_at: new Date().toISOString() },
+      { onConflict: 'key' },
+    )
+  if (error) return { ok: false, message: describeError(error.message) }
+  return { ok: true }
+}
+
+export async function getHomepageHero(): Promise<HomepageHero> {
+  const { data, error } = await supabase
+    .from('site_content')
+    .select('value')
+    .eq('key', 'homepage_hero')
+    .maybeSingle()
+
+  if (error || !data?.value) return DEFAULT_HERO
+  return { ...DEFAULT_HERO, ...(data.value as Partial<HomepageHero>) }
+}
+
+export async function saveHomepageHero(input: HomepageHero): Promise<{ ok: boolean; message?: string }> {
+  const { error } = await supabase
+    .from('site_content')
+    .upsert(
+      { key: 'homepage_hero', value: input, updated_at: new Date().toISOString() },
       { onConflict: 'key' },
     )
   if (error) return { ok: false, message: describeError(error.message) }

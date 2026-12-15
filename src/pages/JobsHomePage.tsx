@@ -22,8 +22,8 @@ import { fetchFeaturedJobs, jobRepository } from '../lib/jobsRepository'
 import { isEnglishListing } from '../lib/language'
 import { savePendingJob } from '../lib/pendingJob'
 import { useRouter } from '../lib/router'
-import { DEFAULT_CTA, DEFAULT_FOOTER_LINKS, getFooterLinks, getHomepageCta } from '../lib/siteContent'
-import type { FooterLink, HomepageCta } from '../lib/siteContent'
+import { DEFAULT_CTA, DEFAULT_FOOTER_LINKS, DEFAULT_HERO, getFooterLinks, getHomepageCta, getHomepageHero } from '../lib/siteContent'
+import type { FooterLink, HomepageCta, HomepageHero } from '../lib/siteContent'
 
 const KNOWN_EMPLOYERS = new Set(WELL_KNOWN_EMPLOYERS.map((name) => name.toLowerCase()))
 
@@ -73,6 +73,7 @@ export default function JobsHomePage() {
   // page stays quick however many roles the database holds.
   const [shown, setShown] = useState(10)
   const [cta, setCta] = useState<HomepageCta>(DEFAULT_CTA)
+  const [hero, setHero] = useState<HomepageHero>(DEFAULT_HERO)
   const [footerLinks, setFooterLinks] = useState<FooterLink[]>(DEFAULT_FOOTER_LINKS)
 
   // Three answers, one view: the employer boards of well-known companies, the
@@ -140,10 +141,11 @@ export default function JobsHomePage() {
 
   useEffect(() => {
     let cancelled = false
-    Promise.all([getHomepageCta(), getFooterLinks()])
-      .then(([nextCta, nextLinks]) => {
+    Promise.all([getHomepageCta(), getHomepageHero(), getFooterLinks()])
+      .then(([nextCta, nextHero, nextLinks]) => {
         if (cancelled) return
         setCta(nextCta)
+        setHero(nextHero)
         setFooterLinks(nextLinks)
       })
       .catch(() => {})
@@ -223,16 +225,12 @@ export default function JobsHomePage() {
           <div className="jobs-hero-copy">
             <p className="jobs-eyebrow">
               <span className="dot" />
-              Live roles worldwide
+              {hero.eyebrow}
             </p>
             <h1 className="jobs-hook" id="jobs-hook">
-              Green job opportunities from around the world.
+              {hero.hook}
             </h1>
-            <p className="jobs-lead">
-              Well-known employers come first, then remote roles. Every card shows the company, the
-              city and the salary when the employer publishes it. Open the apply link with a free
-              account.
-            </p>
+            <p className="jobs-lead">{hero.lead}</p>
 
             <div className="jobs-stats">
               <div className="jobs-stat">
