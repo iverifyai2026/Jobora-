@@ -7,6 +7,8 @@ import { ARTICLE_SECTIONS, deleteArticle, isAdmin, listArticles, saveArticle } f
 import type { Article, ArticleSection } from '../lib/articles'
 import { useAuth } from '../lib/auth'
 import { useRouter } from '../lib/router'
+import { DEFAULT_CTA, DEFAULT_FOOTER_LINKS, getFooterLinks, getHomepageCta, saveFooterLinks, saveHomepageCta } from '../lib/siteContent'
+import type { FooterLink, HomepageCta } from '../lib/siteContent'
 
 /**
  * The article editor. Only the owner account reaches it, and the database
@@ -30,6 +32,12 @@ export default function AdminPage() {
   const [published, setPublished] = useState(true)
   const [saving, setSaving] = useState(false)
 
+  const [mode, setMode] = useState<'articles' | 'site'>('articles')
+  const [cta, setCta] = useState<HomepageCta>(DEFAULT_CTA)
+  const [footerLinks, setFooterLinks] = useState<FooterLink[]>(DEFAULT_FOOTER_LINKS)
+  const [siteLoading, setSiteLoading] = useState(false)
+  const [siteSaving, setSiteSaving] = useState(false)
+
   useEffect(() => {
     if (!admin) return
     let cancelled = false
@@ -50,6 +58,28 @@ export default function AdminPage() {
     }
   }, [admin, section, reloadKey])
 
+  useEffect(() => {
+    if (!admin || mode !== 'site') return
+    let cancelled = false
+    setSiteLoading(true)
+    Promise.all([getHomepageCta(), getFooterLinks()])
+      .then(([nextCta, nextLinks]) => {
+        if (cancelled) return
+        setCta(nextCta)
+        setFooterLinks(nextLinks)
+      })
+      .catch((reason: unknown) => {
+        if (cancelled) return
+        console.error('[jobora] site content load failed', reason)
+      })
+      .finally(() => {
+        if (!cancelled) setSiteLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [admin, mode])
+
   function resetForm() {
     setEditingId(null)
     setTitle('')
@@ -65,6 +95,35 @@ export default function AdminPage() {
     setBody(article.body)
     setPublished(article.published)
     window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  function addFooterLink() {
+    setFooterLinks((links) => [...links, { label: '', url: '' }])
+  }
+
+  function updateFooterLink(index: number, patch: Partial<FooterLink>) {
+    setFooterLinks((links) => links.map((link, i) => (i === index ? { ...link, ...patch } : link)))
+  }
+
+  function removeFooterLink(index: number) {
+    setFooterLinks((links) => links.filter((_, i) => i !== index))
+  }
+
+  async function onSaveSite() {
+    if (siteSaving) return
+    setSiteSaving(true)
+    const ctaResult = await saveHomepageCta(cta)
+    const linksResult = await saveFooterLinks(footerLinks)
+    setSiteSaving(false)
+    if (!ctaResult.ok) {
+      toast(ctaResult.message ?? 'Could not save the call to action.', 'error')
+      return
+    }
+    if (!linksResult.ok) {
+      toast(linksResult.message ?? 'Could not save the footer links.', 'error')
+      return
+    }
+    toast('Site content saved.', 'success')
   }
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -188,6 +247,29 @@ export default function AdminPage() {
           </p>
         </section>
 
+        <div className="admin-mode-tabs" role="tablist" aria-label="Editor mode">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === 'articles'}
+            className={`ui-chip ui-chip--interactive${mode === 'articles' ? ' is-active' : ''}`}
+            onClick={() => setMode('articles')}
+          >
+            Articles
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === 'site'}
+            className={`ui-chip ui-chip--interactive${mode === 'site' ? ' is-active' : ''}`}
+            onClick={() => setMode('site')}
+          >
+            Site content
+          </button>
+        </div>
+
+        {mode === 'articles' && (
+          <>
         <div className="admin-tabs" role="tablist" aria-label="Page to write for">
           {ARTICLE_SECTIONS.map((entry) => (
             <button
@@ -316,6 +398,108 @@ export default function AdminPage() {
             </ul>
           )}
         </section>
+          </>
+        )}
+
+        {mode === 'site' && (
+          <section className="dash-card ui-card">
+            <header className="dash-card-head">
+              <div>
+                <h2 className="dash-card-title">Homepage call to action</h2>
+                <p className="dash-card-note">Text on the card in the top right of the home page.</p>
+              </div>
+            </header>
+
+            {siteLoading ? (
+              <p className="dash-empty">Loading…</p>
+            ) : (
+              <div className="dash-form">
+                <Input
+                  id="cta-title"
+                  label="Title"
+                  type="text"
+                  maxLength={120}
+                  value={cta.title}
+                  onChange={(event) => setCta((prev) => ({ ...prev, title: event.target.value }))}
+                />
+                <Textarea
+                  id="cta-text"
+                  label="Text"
+                  rows={4}
+                  maxLength={400}
+                  value={cta.text}
+                  onChange={(event) => setCta((prev) => ({ ...prev, text: event.target.value }))}
+                />
+                <Input
+                  id="cta-button"
+                  label="Button label"
+                  type="text"
+                  maxLength={60}
+                  value={cta.buttonLabel}
+                  onChange={(event) => setCta((prev) => ({ ...prev, buttonLabel: event.target.value }))}
+                />
+                <Input
+                  id="cta-note"
+                  label="Note under the buttons"
+                  type="text"
+                  maxLength={120}
+                  value={cta.note}
+                  onChange={(event) => setCta((prev) => ({ ...prev, note: event.target.value }))}
+                />
+              </div>
+            )}
+
+            <header className="dash-card-head" style={{ marginTop: 24 }}>
+              <div>
+                <h2 className="dash-card-title">Footer links</h2>
+                <p className="dash-card-note">Links shown under the job list. Add, edit or remove them.</p>
+              </div>
+            </header>
+
+            {siteLoading ? (
+              <p className="dash-empty">Loading…</p>
+            ) : (
+              <div className="dash-form">
+                {footerLinks.map((link, index) => (
+                  <div key={index} className="admin-row" style={{ alignItems: 'center' }}>
+                    <div className="admin-row-main" style={{ display: 'grid', gap: 8 }}>
+                      <Input
+                        id={`footer-label-${index}`}
+                        label="Label"
+                        type="text"
+                        maxLength={60}
+                        value={link.label}
+                        onChange={(event) => updateFooterLink(index, { label: event.target.value })}
+                      />
+                      <Input
+                        id={`footer-url-${index}`}
+                        label="URL"
+                        type="text"
+                        maxLength={300}
+                        value={link.url}
+                        onChange={(event) => updateFooterLink(index, { url: event.target.value })}
+                      />
+                    </div>
+                    <div className="admin-row-actions">
+                      <Button variant="danger" size="sm" onClick={() => removeFooterLink(index)}>
+                        Remove
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+                <Button variant="secondary" onClick={addFooterLink}>
+                  Add link
+                </Button>
+              </div>
+            )}
+
+            <div className="dash-form-foot" style={{ marginTop: 16 }}>
+              <Button variant="primary" disabled={siteSaving || siteLoading} onClick={onSaveSite}>
+                {siteSaving ? 'Saving…' : 'Save site content'}
+              </Button>
+            </div>
+          </section>
+        )}
       </main>
     </div>
   )

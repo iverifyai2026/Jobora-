@@ -22,6 +22,8 @@ import { fetchFeaturedJobs, jobRepository } from '../lib/jobsRepository'
 import { isEnglishListing } from '../lib/language'
 import { savePendingJob } from '../lib/pendingJob'
 import { useRouter } from '../lib/router'
+import { DEFAULT_CTA, DEFAULT_FOOTER_LINKS, getFooterLinks, getHomepageCta } from '../lib/siteContent'
+import type { FooterLink, HomepageCta } from '../lib/siteContent'
 
 const KNOWN_EMPLOYERS = new Set(WELL_KNOWN_EMPLOYERS.map((name) => name.toLowerCase()))
 
@@ -69,7 +71,9 @@ export default function JobsHomePage() {
   const [askOpen, setAskOpen] = useState(false)
   // The board draws 60 roles at a time. The rest wait for the button, so the
   // page stays quick however many roles the database holds.
-  const [shown, setShown] = useState(60)
+  const [shown, setShown] = useState(10)
+  const [cta, setCta] = useState<HomepageCta>(DEFAULT_CTA)
+  const [footerLinks, setFooterLinks] = useState<FooterLink[]>(DEFAULT_FOOTER_LINKS)
 
   // Three answers, one view: the employer boards of well-known companies, the
   // remote roles, then the newest roles to fill the rest of the list. A role
@@ -104,7 +108,7 @@ export default function JobsHomePage() {
         }
 
         setJobs(merged.filter(isEnglishListing).sort(rank))
-        setShown(60)
+        setShown(10)
         setTotal(all.total + featuredJobs.length)
         setSource(all.source)
         setError(null)
@@ -133,6 +137,20 @@ export default function JobsHomePage() {
     document.addEventListener('mousedown', onPointerDown)
     return () => document.removeEventListener('mousedown', onPointerDown)
   }, [filterOpen])
+
+  useEffect(() => {
+    let cancelled = false
+    Promise.all([getHomepageCta(), getFooterLinks()])
+      .then(([nextCta, nextLinks]) => {
+        if (cancelled) return
+        setCta(nextCta)
+        setFooterLinks(nextLinks)
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   const patchFilters = (patch: Partial<Filters>) => setFilters((prev) => ({ ...prev, ...patch }))
 
@@ -236,10 +254,8 @@ export default function JobsHomePage() {
             <span className="jobs-cta-icon" aria-hidden="true">
               <Lock size={17} />
             </span>
-            <h2 className="jobs-cta-title">Apply links are free.</h2>
-            <p className="jobs-cta-text">
-              One account opens every application link and the company details behind it.
-            </p>
+            <h2 className="jobs-cta-title">{cta.title}</h2>
+            <p className="jobs-cta-text">{cta.text}</p>
             <Button
               variant="primary"
               size="lg"
@@ -250,7 +266,7 @@ export default function JobsHomePage() {
                 setAskOpen(true)
               }}
             >
-              Unlock apply links
+              {cta.buttonLabel}
             </Button>
             <Button
               variant="secondary"
@@ -261,7 +277,7 @@ export default function JobsHomePage() {
             >
               Open the map
             </Button>
-            <p className="jobs-cta-note">Free to join · No card · Cancel any time</p>
+            <p className="jobs-cta-note">{cta.note}</p>
           </aside>
         </section>
 
@@ -339,12 +355,31 @@ export default function JobsHomePage() {
           </StaggerGroup>
 
           {jobs.length > shown && (
-            <div className="jobs-more">
-              <Button onClick={() => setShown((count) => count + 60)}>Show more roles</Button>
-              <span className="jobs-more-hint">
-                {formatNumber(jobs.length - shown)} more below
-              </span>
-            </div>
+            <>
+              <div className="jobs-teaser ui-card">
+                more remote and fresh jobs to browse
+              </div>
+              <div className="jobs-more">
+                <Button onClick={() => setShown((count) => count + 60)}>more jobs</Button>
+                <span className="jobs-more-hint">
+                  {formatNumber(jobs.length - shown)} more below
+                </span>
+              </div>
+              <footer className="site-page-foot">
+                {footerLinks.map((link, index) => (
+                  <span key={`${link.label}-${index}`} className="site-page-foot-item">
+                    {index > 0 && <span aria-hidden="true">·</span>}
+                    {link.url.startsWith('/') ? (
+                      <button type="button" onClick={() => navigate(link.url)}>
+                        {link.label}
+                      </button>
+                    ) : (
+                      <a href={link.url}>{link.label}</a>
+                    )}
+                  </span>
+                ))}
+              </footer>
+            </>
           )}
 
           <p className="jobs-note">

@@ -134,7 +134,7 @@ export type DocumentHead = {
 function headTags(head: DocumentHead): string {
   const canonical = `${SITE_ORIGIN}${head.path}`
   const image = `${SITE_ORIGIN}/og.png`
-  const robots = head.index ? 'index, follow, max-image-preview:large' : 'noindex, follow'
+  const robots = head.index ? 'index, follow, max-image-preview:large, max-snippet:-1' : 'noindex, follow'
   const title = escapeHtml(head.metaTitle)
   const description = escapeHtml(head.metaDescription)
 
@@ -145,15 +145,15 @@ function headTags(head: DocumentHead): string {
     `<meta property="og:site_name" content="${SITE_NAME}" />`,
     `<meta property="og:locale" content="en_GB" />`,
     `<meta property="og:title" content="${title}" />`,
-    `<meta property="og:description" content="${description}" />`,
+    `<meta property="og:description" content="${head.path === '/' ? 'Find remote and worldwide roles on a live job map. Salary, company and location on every card.' : description}" />`,
     `<meta property="og:url" content="${canonical}" />`,
     `<meta property="og:image" content="${image}" />`,
     `<meta property="og:image:width" content="1392" />`,
     `<meta property="og:image:height" content="752" />`,
-    `<meta property="og:image:alt" content="The Jobora job map: open roles on a world map." />`,
+    `<meta property="og:image:alt" content="Jobora job map showing open roles worldwide" />`,
     `<meta name="twitter:card" content="summary_large_image" />`,
-    `<meta name="twitter:title" content="${title}" />`,
-    `<meta name="twitter:description" content="${description}" />`,
+    `<meta name="twitter:title" content="${head.path === '/' ? 'Jobora: Remote Jobs & Global Job Map' : title}" />`,
+    `<meta name="twitter:description" content="${head.path === '/' ? 'Remote-first job board with a live world map and published salaries.' : description}" />`,
     `<meta name="twitter:image" content="${image}" />`,
   ]
 

@@ -1,6 +1,8 @@
 import type { CSSProperties } from 'react'
 import { ArrowUpRight, FilterX, TriangleAlert } from 'lucide-react'
 import type { Job } from '../data/jobs'
+import { useEffect, useState } from 'react'
+import { useRouter } from '../lib/router'
 import { formatNumber } from '../lib/filters'
 import { ApplyAction, Button, EmptyState, JobCard, JobListSkeleton, StaggerGroup, StaggerItem } from './ui'
 
@@ -34,6 +36,12 @@ export default function JobListView({
   onRequireAuth,
   style,
 }: Props) {
+  const { navigate } = useRouter()
+  const [shown, setShown] = useState(10)
+  useEffect(() => {
+    setShown(10)
+  }, [jobs])
+
   return (
     <section id="job-list-view" className="job-list-view" style={style} aria-label="Open roles as a list">
       <header className="job-list-head">
@@ -67,16 +75,43 @@ export default function JobListView({
         )}
 
         {jobs.length > 0 && (
-          <StaggerGroup className="job-list-grid">
-            {jobs.map((job, index) => (
-              <StaggerItem key={job.id} index={index}>
-                <JobCard
-                  job={job}
-                  action={<ApplyAction job={job} unlocked={unlocked} onRequireAuth={onRequireAuth} />}
-                />
-              </StaggerItem>
-            ))}
-          </StaggerGroup>
+          <>
+            <StaggerGroup className="job-list-grid">
+              {jobs.slice(0, shown).map((job, index) => (
+                <StaggerItem key={job.id} index={index}>
+                  <JobCard
+                    job={job}
+                    action={<ApplyAction job={job} unlocked={unlocked} onRequireAuth={onRequireAuth} />}
+                  />
+                </StaggerItem>
+              ))}
+            </StaggerGroup>
+
+            {jobs.length > shown && (
+              <>
+                <div className="job-list-teaser ui-card">
+                  more remote and fresh jobs to browse
+                </div>
+                <div className="jobs-more">
+                  <Button onClick={() => setShown((count) => count + 10)}>more jobs</Button>
+                  <span className="jobs-more-hint">
+                    {formatNumber(jobs.length - shown)} more below
+                  </span>
+                </div>
+                <footer className="site-page-foot">
+                  <button type="button" onClick={() => navigate('/blog')}>
+                    Blog
+                  </button>
+                  <span aria-hidden="true">·</span>
+                  <button type="button" onClick={() => navigate('/privacy')}>
+                    Privacy policy
+                  </button>
+                  <span aria-hidden="true">·</span>
+                  <a href="mailto:jobora2026@gmail.com">jobora2026@gmail.com</a>
+                </footer>
+              </>
+            )}
+          </>
         )}
       </div>
 

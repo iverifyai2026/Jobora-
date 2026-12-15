@@ -68,9 +68,9 @@ export const SITE_PAGES: SitePageContent[] = [
         text: 'The apply link is public. A free account opens it, and keeps the role while you sign up.',
       },
     ],
-    metaTitle: 'Jobora — green job opportunities from around the world',
+    metaTitle: 'Jobora: Remote Jobs & Global Job Map with Salaries',
     metaDescription:
-      'Browse open roles from around the world. Remote roles come first, with the company, the city and the salary when the employer publishes it. Free to apply.',
+      'Browse remote and worldwide jobs on an interactive map. See company, city and salary upfront. Free to apply, no hidden fees.',
     priority: 1,
     changeFrequency: 'daily',
     index: true,

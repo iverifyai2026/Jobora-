@@ -46,7 +46,6 @@ export default function AuthShell({ children }: { children: ReactNode }) {
         </div>
 
         <p className="auth-brand-foot">Jobora · Your Next Move.</p>
-        <span className="auth-orbit" aria-hidden="true" />
       </aside>
 
       <main className="auth-main">
