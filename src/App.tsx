@@ -7,6 +7,7 @@ import AuthPage from './pages/AuthPage'
 import BlogPostPage from './pages/BlogPostPage'
 import CityJobsPage from './pages/CityJobsPage'
 import DashboardPage from './pages/DashboardPage'
+import JobsHomePage from './pages/JobsHomePage'
 import PasswordResetPage from './pages/PasswordResetPage'
 import SitePage from './pages/SitePage'
 import { useAuth } from './lib/auth'
@@ -104,6 +105,10 @@ export default function App() {
       </RequireAuth>
     )
   }
+
+  // The root is the job list: remote roles first, then roles with a salary.
+  // The map keeps its own address, /home.
+  if (path === '/') return <JobsHomePage />
 
   // /home is the map, and /lists is the same map with the job list open.
   return <MapScreen />

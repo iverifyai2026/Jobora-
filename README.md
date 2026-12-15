@@ -129,6 +129,19 @@ the schema PostgREST exposes:
 The Worker only requires `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`. Apply the SQL
 once per project (dashboard SQL editor, or paste `supabase/rpc.sql`), then:
 
+City positions: some feeds give a city but no latitude and longitude. `supabase/city-points.sql`
+creates the table that holds the position of each city, and this one command fills it from the
+free GeoNames city list (public data, credited on the map):
+
+```bash
+node ingest/cityPoints.ts
+```
+
+`jobora_api_jobs` then gives such a role the centre of its city and marks the row
+`city-record`, so the map draws it where it is.
+
+Then:
+
 ```bash
 npx wrangler secret put SUPABASE_URL                 # https://<ref>.supabase.co
 npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY    # service_role or sb_secret_… key

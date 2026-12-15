@@ -111,7 +111,7 @@ function cacheKey(viewport: JobViewport, filters: Filters): string {
 }
 
 const MAX_CACHE_ENTRIES = 48
-const MAX_JOBS_PER_RESPONSE = 2500
+const MAX_JOBS_PER_RESPONSE = 10000
 const SIMULATED_LATENCY_MS = 60
 
 class DemoJobRepository implements JobRepository {
@@ -200,9 +200,11 @@ type ApiResponse = {
  * and a smaller answer arrives sooner and clusters faster.
  */
 function limitForZoom(zoom: number): number {
-  if (zoom < 3) return 1_200
-  if (zoom < 6) return 1_800
-  return MAX_JOBS_PER_RESPONSE
+  // The first load of the globe carries the full 10,000-role set; closer
+  // views keep a smaller, faster answer.
+  if (zoom < 3) return 10_000
+  if (zoom < 6) return 5_000
+  return 2_500
 }
 
 /**
@@ -325,6 +327,26 @@ export function createHttpJobRepository(baseUrl: string): JobRepository {
  * without configuration. Point `VITE_JOBORA_API_URL` elsewhere for a deployment.
  */
 const apiUrl = (import.meta.env.VITE_JOBORA_API_URL as string | undefined)?.trim() || '/api'
+
+/**
+ * Roles from the public job boards of well-known employers. The API reads them
+ * server-side, so no key and no third-party call happens in the browser.
+ */
+export async function fetchFeaturedJobs(signal?: AbortSignal): Promise<Job[]> {
+  if (apiUrl === 'demo') return []
+  try {
+    const response = await fetch(`${apiUrl}/featured`, {
+      headers: { accept: 'application/json' },
+      signal,
+    })
+    if (!response.ok) return []
+    const data = (await response.json()) as { jobs?: Job[] }
+    return Array.isArray(data.jobs) ? data.jobs : []
+  } catch {
+    // The rest of the board still works when this feed is down.
+    return []
+  }
+}
 
 export const jobRepository: JobRepository = apiUrl === 'demo' ? new DemoJobRepository() : createHttpJobRepository(apiUrl)
 

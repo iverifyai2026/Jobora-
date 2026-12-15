@@ -1,18 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
+import { CircleDollarSign, FileText, Globe, Info, List, Menu, PenLine, ShieldCheck, X } from 'lucide-react'
 import { useRouter } from '../lib/router'
+import { Button } from './ui'
 
 export const SITE_PAGES = [
-  { path: '/lists', label: 'Job list' },
-  { path: '/howitworks', label: 'How it works' },
-  { path: '/aboutus', label: 'About us' },
-  { path: '/blog', label: 'Blog' },
-  { path: '/pricing', label: 'Pricing' },
+  { path: '/lists', label: 'Job list', icon: List },
+  { path: '/howitworks', label: 'How it works', icon: Globe },
+  { path: '/aboutus', label: 'About us', icon: Info },
+  { path: '/blog', label: 'Blog', icon: FileText },
+  { path: '/pricing', label: 'Pricing', icon: CircleDollarSign },
 ] as const
 
 /** Legal pages sit under a divider, so the main menu stays short. */
 const LEGAL_PAGES = [
-  { path: '/privacy', label: 'Privacy policy' },
-  { path: '/terms', label: 'Terms of service' },
+  { path: '/privacy', label: 'Privacy policy', icon: ShieldCheck },
+  { path: '/terms', label: 'Terms of service', icon: PenLine },
 ] as const
 
 /** Menu button in the top right that opens the site pages. */
@@ -39,19 +41,17 @@ export default function SiteMenu() {
 
   return (
     <div className="site-menu-wrap" ref={wrapRef}>
-      <button
-        type="button"
-        className="menu-btn"
+      <Button
+        variant="secondary"
+        size="sm"
+        className={`menu-btn${open ? ' is-open' : ''}`}
         onClick={() => setOpen((prev) => !prev)}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label="Open site menu"
         title="Menu"
-      >
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-          <path d="M4 7h16M4 12h16M4 17h16" />
-        </svg>
-      </button>
+        icon={open ? <X size={18} /> : <Menu size={18} />}
+      />
 
       {open && (
         <div className="site-menu" role="menu">
@@ -66,6 +66,7 @@ export default function SiteMenu() {
                 navigate(page.path)
               }}
             >
+              <page.icon size={15} aria-hidden="true" />
               {page.label}
             </button>
           ))}
@@ -81,6 +82,7 @@ export default function SiteMenu() {
                 navigate(page.path)
               }}
             >
+              <page.icon size={15} aria-hidden="true" />
               {page.label}
             </button>
           ))}

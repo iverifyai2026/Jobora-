@@ -1,10 +1,14 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
+import { Globe } from 'lucide-react'
 import AccountMenu from '../components/AccountMenu'
+import { Button, Input, Textarea, useToast } from '../components/ui'
 import { ARTICLE_SECTIONS, deleteArticle, isAdmin, listArticles, saveArticle } from '../lib/articles'
 import type { Article, ArticleSection } from '../lib/articles'
 import { useAuth } from '../lib/auth'
 import { useRouter } from '../lib/router'
+import { DEFAULT_CTA, DEFAULT_FOOTER_LINKS, getFooterLinks, getHomepageCta, saveFooterLinks, saveHomepageCta } from '../lib/siteContent'
+import type { FooterLink, HomepageCta } from '../lib/siteContent'
 
 /**
  * The article editor. Only the owner account reaches it, and the database
@@ -13,6 +17,7 @@ import { useRouter } from '../lib/router'
 export default function AdminPage() {
   const { user } = useAuth()
   const { navigate } = useRouter()
+  const { toast } = useToast()
   const admin = isAdmin(user)
 
   const [section, setSection] = useState<ArticleSection>('blog')
@@ -26,7 +31,12 @@ export default function AdminPage() {
   const [body, setBody] = useState('')
   const [published, setPublished] = useState(true)
   const [saving, setSaving] = useState(false)
-  const [note, setNote] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
+
+  const [mode, setMode] = useState<'articles' | 'site'>('articles')
+  const [cta, setCta] = useState<HomepageCta>(DEFAULT_CTA)
+  const [footerLinks, setFooterLinks] = useState<FooterLink[]>(DEFAULT_FOOTER_LINKS)
+  const [siteLoading, setSiteLoading] = useState(false)
+  const [siteSaving, setSiteSaving] = useState(false)
 
   useEffect(() => {
     if (!admin) return
@@ -48,6 +58,28 @@ export default function AdminPage() {
     }
   }, [admin, section, reloadKey])
 
+  useEffect(() => {
+    if (!admin || mode !== 'site') return
+    let cancelled = false
+    setSiteLoading(true)
+    Promise.all([getHomepageCta(), getFooterLinks()])
+      .then(([nextCta, nextLinks]) => {
+        if (cancelled) return
+        setCta(nextCta)
+        setFooterLinks(nextLinks)
+      })
+      .catch((reason: unknown) => {
+        if (cancelled) return
+        console.error('[jobora] site content load failed', reason)
+      })
+      .finally(() => {
+        if (!cancelled) setSiteLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [admin, mode])
+
   function resetForm() {
     setEditingId(null)
     setTitle('')
@@ -62,24 +94,51 @@ export default function AdminPage() {
     setSummary(article.summary ?? '')
     setBody(article.body)
     setPublished(article.published)
-    setNote(null)
     window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  function addFooterLink() {
+    setFooterLinks((links) => [...links, { label: '', url: '' }])
+  }
+
+  function updateFooterLink(index: number, patch: Partial<FooterLink>) {
+    setFooterLinks((links) => links.map((link, i) => (i === index ? { ...link, ...patch } : link)))
+  }
+
+  function removeFooterLink(index: number) {
+    setFooterLinks((links) => links.filter((_, i) => i !== index))
+  }
+
+  async function onSaveSite() {
+    if (siteSaving) return
+    setSiteSaving(true)
+    const ctaResult = await saveHomepageCta(cta)
+    const linksResult = await saveFooterLinks(footerLinks)
+    setSiteSaving(false)
+    if (!ctaResult.ok) {
+      toast(ctaResult.message ?? 'Could not save the call to action.', 'error')
+      return
+    }
+    if (!linksResult.ok) {
+      toast(linksResult.message ?? 'Could not save the footer links.', 'error')
+      return
+    }
+    toast('Site content saved.', 'success')
   }
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (saving) return
     if (title.trim().length < 3) {
-      setNote({ kind: 'error', text: 'Write a title of at least 3 characters.' })
+      toast('Write a title of at least 3 characters.', 'error')
       return
     }
     if (body.trim().length < 20) {
-      setNote({ kind: 'error', text: 'Write at least 20 characters of text.' })
+      toast('Write at least 20 characters of text.', 'error')
       return
     }
 
     setSaving(true)
-    setNote(null)
     const result = await saveArticle({
       id: editingId ?? undefined,
       section,
@@ -91,11 +150,11 @@ export default function AdminPage() {
     setSaving(false)
 
     if (!result.ok) {
-      setNote({ kind: 'error', text: result.message })
+      toast(result.message, 'error')
       return
     }
 
-    setNote({ kind: 'ok', text: editingId ? 'Article updated.' : 'Article published.' })
+    toast(editingId ? 'Article updated.' : 'Article published.', 'success')
     resetForm()
     setReloadKey((key) => key + 1)
   }
@@ -110,10 +169,10 @@ export default function AdminPage() {
       published: !article.published,
     })
     if (!result.ok) {
-      setNote({ kind: 'error', text: result.message })
+      toast(result.message, 'error')
       return
     }
-    setNote({ kind: 'ok', text: result.article.published ? 'Article is live.' : 'Article is a draft.' })
+    toast(result.article.published ? 'Article is live.' : 'Article is a draft.', 'success')
     setReloadKey((key) => key + 1)
   }
 
@@ -121,11 +180,11 @@ export default function AdminPage() {
     if (!window.confirm(`Delete "${article.title}"? This cannot be undone.`)) return
     const result = await deleteArticle(article.id)
     if (!result.ok) {
-      setNote({ kind: 'error', text: result.message ?? 'Could not delete the article.' })
+      toast(result.message ?? 'Could not delete the article.', 'error')
       return
     }
     if (editingId === article.id) resetForm()
-    setNote({ kind: 'ok', text: 'Article deleted.' })
+    toast('Article deleted.', 'success')
     setReloadKey((key) => key + 1)
   }
 
@@ -135,10 +194,7 @@ export default function AdminPage() {
         <header className="dash-top">
           <a className="brand" href="/" aria-label="Jobora home">
             <span className="brand-mark" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6">
-                <circle cx="12" cy="12" r="9" />
-                <path d="M3 12h18M12 3c2.6 2.6 2.6 15.4 0 18M12 3c-2.6 2.6-2.6 15.4 0 18" />
-              </svg>
+              <Globe size={18} strokeWidth={1.7} />
             </span>
             <span className="brand-name">jobora</span>
           </a>
@@ -154,9 +210,9 @@ export default function AdminPage() {
               Sign in with the Jobora owner account to write articles. Every other account can read the pages.
             </p>
           </section>
-          <button type="button" className="dash-primary" onClick={() => navigate('/dashboard')}>
+          <Button variant="primary" className="dash-map-open" onClick={() => navigate('/dashboard')}>
             Go to my dashboard
-          </button>
+          </Button>
         </main>
       </div>
     )
@@ -169,17 +225,14 @@ export default function AdminPage() {
       <header className="dash-top">
         <a className="brand" href="/" aria-label="Jobora home">
           <span className="brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6">
-              <circle cx="12" cy="12" r="9" />
-              <path d="M3 12h18M12 3c2.6 2.6 2.6 15.4 0 18M12 3c-2.6 2.6-2.6 15.4 0 18" />
-            </svg>
+            <Globe size={18} strokeWidth={1.7} />
           </span>
           <span className="brand-name">jobora</span>
         </a>
         <div className="dash-top-right">
-          <button type="button" className="dash-map-btn" onClick={() => navigate('/dashboard')}>
+          <Button variant="secondary" size="sm" onClick={() => navigate('/dashboard')}>
             My dashboard
-          </button>
+          </Button>
           <AccountMenu />
         </div>
       </header>
@@ -194,6 +247,29 @@ export default function AdminPage() {
           </p>
         </section>
 
+        <div className="admin-mode-tabs" role="tablist" aria-label="Editor mode">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === 'articles'}
+            className={`ui-chip ui-chip--interactive${mode === 'articles' ? ' is-active' : ''}`}
+            onClick={() => setMode('articles')}
+          >
+            Articles
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === 'site'}
+            className={`ui-chip ui-chip--interactive${mode === 'site' ? ' is-active' : ''}`}
+            onClick={() => setMode('site')}
+          >
+            Site content
+          </button>
+        </div>
+
+        {mode === 'articles' && (
+          <>
         <div className="admin-tabs" role="tablist" aria-label="Page to write for">
           {ARTICLE_SECTIONS.map((entry) => (
             <button
@@ -201,11 +277,10 @@ export default function AdminPage() {
               type="button"
               role="tab"
               aria-selected={section === entry.id}
-              className={`admin-tab ${section === entry.id ? 'is-active' : ''}`}
+              className={`ui-chip ui-chip--interactive${section === entry.id ? ' is-active' : ''}`}
               onClick={() => {
                 setSection(entry.id)
                 resetForm()
-                setNote(null)
               }}
             >
               {entry.label}
@@ -213,13 +288,13 @@ export default function AdminPage() {
           ))}
         </div>
 
-        <section className="dash-card">
+        <section className="dash-card ui-card">
           <header className="dash-card-head">
             <div>
               <h2 className="dash-card-title">{editingId ? 'Edit article' : 'New article'}</h2>
               <p className="dash-card-note">
                 This article goes on the {sectionLabel} page.{' '}
-                <button type="button" className="dash-ghost admin-inline-link" onClick={() => navigate(ARTICLE_SECTIONS.find((entry) => entry.id === section)?.path ?? '/blog')}>
+                <button type="button" className="link-btn" onClick={() => navigate(ARTICLE_SECTIONS.find((entry) => entry.id === section)?.path ?? '/blog')}>
                   Open the page
                 </button>
               </p>
@@ -227,44 +302,36 @@ export default function AdminPage() {
           </header>
 
           <form className="dash-form" onSubmit={onSubmit}>
-            <div className="dash-field">
-              <label htmlFor="article-title">Title</label>
-              <input
-                id="article-title"
-                type="text"
-                maxLength={160}
-                placeholder="How to read a job map"
-                value={title}
-                onChange={(event) => setTitle(event.target.value)}
-              />
-            </div>
+            <Input
+              id="article-title"
+              label="Title"
+              type="text"
+              maxLength={160}
+              placeholder="How to read a job map"
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+            />
 
-            <div className="dash-field">
-              <label htmlFor="article-summary">Short summary (optional)</label>
-              <input
-                id="article-summary"
-                type="text"
-                maxLength={240}
-                placeholder="One line that sits under the title"
-                value={summary}
-                onChange={(event) => setSummary(event.target.value)}
-              />
-            </div>
+            <Input
+              id="article-summary"
+              label="Short summary (optional)"
+              type="text"
+              maxLength={240}
+              placeholder="One line that sits under the title"
+              value={summary}
+              onChange={(event) => setSummary(event.target.value)}
+            />
 
-            <div className="dash-field">
-              <label htmlFor="article-body">Text</label>
-              <textarea
-                id="article-body"
-                rows={14}
-                maxLength={20000}
-                placeholder={'Write the article here.\n\nLeave a blank line between paragraphs.\n\n## A heading\n\n- A list item'}
-                value={body}
-                onChange={(event) => setBody(event.target.value)}
-              />
-              <p className="dash-hint">
-                A blank line starts a new paragraph. Start a line with ## for a heading, or - for a list item.
-              </p>
-            </div>
+            <Textarea
+              id="article-body"
+              label="Text"
+              rows={14}
+              maxLength={20000}
+              placeholder={'Write the article here.\n\nLeave a blank line between paragraphs.\n\n## A heading\n\n- A list item'}
+              hint="A blank line starts a new paragraph. Start a line with ## for a heading, or - for a list item."
+              value={body}
+              onChange={(event) => setBody(event.target.value)}
+            />
 
             <label className="admin-check">
               <input type="checkbox" checked={published} onChange={(event) => setPublished(event.target.checked)} />
@@ -272,24 +339,19 @@ export default function AdminPage() {
             </label>
 
             <div className="dash-form-foot">
-              <button type="submit" className="dash-primary" disabled={saving}>
+              <Button variant="primary" type="submit" disabled={saving}>
                 {saving ? 'Saving…' : editingId ? 'Save changes' : 'Add article'}
-              </button>
+              </Button>
               {editingId && (
-                <button type="button" className="dash-map-btn" onClick={resetForm}>
+                <Button variant="secondary" onClick={resetForm}>
                   Cancel edit
-                </button>
-              )}
-              {note && (
-                <span className={note.kind === 'ok' ? 'dash-saved' : 'dash-save-error'} role="status">
-                  {note.text}
-                </span>
+                </Button>
               )}
             </div>
           </form>
         </section>
 
-        <section className="dash-card">
+        <section className="dash-card ui-card">
           <header className="dash-card-head">
             <div>
               <h2 className="dash-card-title">Articles on {sectionLabel}</h2>
@@ -321,21 +383,123 @@ export default function AdminPage() {
                     </p>
                   </div>
                   <div className="admin-row-actions">
-                    <button type="button" className="dash-map-btn" onClick={() => startEdit(article)}>
+                    <Button variant="secondary" size="sm" onClick={() => startEdit(article)}>
                       Edit
-                    </button>
-                    <button type="button" className="dash-map-btn" onClick={() => onTogglePublish(article)}>
+                    </Button>
+                    <Button variant="secondary" size="sm" onClick={() => onTogglePublish(article)}>
                       {article.published ? 'Unpublish' : 'Publish'}
-                    </button>
-                    <button type="button" className="dash-map-btn admin-danger" onClick={() => onDelete(article)}>
+                    </Button>
+                    <Button variant="danger" size="sm" onClick={() => onDelete(article)}>
                       Delete
-                    </button>
+                    </Button>
                   </div>
                 </li>
               ))}
             </ul>
           )}
         </section>
+          </>
+        )}
+
+        {mode === 'site' && (
+          <section className="dash-card ui-card">
+            <header className="dash-card-head">
+              <div>
+                <h2 className="dash-card-title">Homepage call to action</h2>
+                <p className="dash-card-note">Text on the card in the top right of the home page.</p>
+              </div>
+            </header>
+
+            {siteLoading ? (
+              <p className="dash-empty">Loading…</p>
+            ) : (
+              <div className="dash-form">
+                <Input
+                  id="cta-title"
+                  label="Title"
+                  type="text"
+                  maxLength={120}
+                  value={cta.title}
+                  onChange={(event) => setCta((prev) => ({ ...prev, title: event.target.value }))}
+                />
+                <Textarea
+                  id="cta-text"
+                  label="Text"
+                  rows={4}
+                  maxLength={400}
+                  value={cta.text}
+                  onChange={(event) => setCta((prev) => ({ ...prev, text: event.target.value }))}
+                />
+                <Input
+                  id="cta-button"
+                  label="Button label"
+                  type="text"
+                  maxLength={60}
+                  value={cta.buttonLabel}
+                  onChange={(event) => setCta((prev) => ({ ...prev, buttonLabel: event.target.value }))}
+                />
+                <Input
+                  id="cta-note"
+                  label="Note under the buttons"
+                  type="text"
+                  maxLength={120}
+                  value={cta.note}
+                  onChange={(event) => setCta((prev) => ({ ...prev, note: event.target.value }))}
+                />
+              </div>
+            )}
+
+            <header className="dash-card-head" style={{ marginTop: 24 }}>
+              <div>
+                <h2 className="dash-card-title">Footer links</h2>
+                <p className="dash-card-note">Links shown under the job list. Add, edit or remove them.</p>
+              </div>
+            </header>
+
+            {siteLoading ? (
+              <p className="dash-empty">Loading…</p>
+            ) : (
+              <div className="dash-form">
+                {footerLinks.map((link, index) => (
+                  <div key={index} className="admin-row" style={{ alignItems: 'center' }}>
+                    <div className="admin-row-main" style={{ display: 'grid', gap: 8 }}>
+                      <Input
+                        id={`footer-label-${index}`}
+                        label="Label"
+                        type="text"
+                        maxLength={60}
+                        value={link.label}
+                        onChange={(event) => updateFooterLink(index, { label: event.target.value })}
+                      />
+                      <Input
+                        id={`footer-url-${index}`}
+                        label="URL"
+                        type="text"
+                        maxLength={300}
+                        value={link.url}
+                        onChange={(event) => updateFooterLink(index, { url: event.target.value })}
+                      />
+                    </div>
+                    <div className="admin-row-actions">
+                      <Button variant="danger" size="sm" onClick={() => removeFooterLink(index)}>
+                        Remove
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+                <Button variant="secondary" onClick={addFooterLink}>
+                  Add link
+                </Button>
+              </div>
+            )}
+
+            <div className="dash-form-foot" style={{ marginTop: 16 }}>
+              <Button variant="primary" disabled={siteSaving || siteLoading} onClick={onSaveSite}>
+                {siteSaving ? 'Saving…' : 'Save site content'}
+              </Button>
+            </div>
+          </section>
+        )}
       </main>
     </div>
   )

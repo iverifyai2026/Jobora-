@@ -1,0 +1,422 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { ArrowUpRight, Globe, Lock, SearchX, SlidersHorizontal, TriangleAlert } from 'lucide-react'
+import AuthPrompt from '../components/AuthPrompt'
+import ListFilterCard from '../components/ListFilterCard'
+import TopBar from '../components/TopBar'
+import {
+  ApplyAction,
+  Button,
+  CompanyLogo,
+  EmptyState,
+  JobCard,
+  JobListSkeleton,
+  StaggerGroup,
+  StaggerItem,
+} from '../components/ui'
+import { CITIES } from '../data/cities'
+import { WELL_KNOWN_EMPLOYERS, type Job } from '../data/jobs'
+import { useAuth } from '../lib/auth'
+import { EMPTY_FILTERS, formatNumber, matchesJob } from '../lib/filters'
+import type { Filters } from '../lib/filters'
+import { fetchFeaturedJobs, jobRepository } from '../lib/jobsRepository'
+import { isEnglishListing } from '../lib/language'
+import { savePendingJob } from '../lib/pendingJob'
+import { useRouter } from '../lib/router'
+import { DEFAULT_CTA, DEFAULT_FOOTER_LINKS, getFooterLinks, getHomepageCta } from '../lib/siteContent'
+import type { FooterLink, HomepageCta } from '../lib/siteContent'
+
+const KNOWN_EMPLOYERS = new Set(WELL_KNOWN_EMPLOYERS.map((name) => name.toLowerCase()))
+
+function isKnownEmployer(name: string): boolean {
+  return KNOWN_EMPLOYERS.has(name.toLowerCase())
+}
+
+/**
+ * A name a visitor knows comes first, then remote roles, then roles that publish
+ * a salary, then the newest. A visitor sees big employers at once, and then the
+ * roles that are easiest to act on.
+ */
+function rank(a: Job, b: Job): number {
+  const known = Number(isKnownEmployer(b.company)) - Number(isKnownEmployer(a.company))
+  if (known !== 0) return known
+  const remote = Number(b.workArrangement === 'Remote') - Number(a.workArrangement === 'Remote')
+  if (remote !== 0) return remote
+  const salary = Number(Boolean(b.salary)) - Number(Boolean(a.salary))
+  if (salary !== 0) return salary
+  return (a.postedDaysAgo ?? 999) - (b.postedDaysAgo ?? 999) || a.title.localeCompare(b.title)
+}
+
+/** One role can arrive twice: once from its employer board, once from the database. */
+function roleKey(job: Job): string {
+  return `${job.company.toLowerCase()}|${job.title.toLowerCase()}`
+}
+
+/**
+ * The first page. The job list comes first: remote roles, then roles with a
+ * salary, and every card shows its location. The map lives behind its button.
+ */
+export default function JobsHomePage() {
+  const { session } = useAuth()
+  const { navigate } = useRouter()
+  const [query, setQuery] = useState('')
+  const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS)
+  const [filterOpen, setFilterOpen] = useState(false)
+  const dockRef = useRef<HTMLDivElement>(null)
+  const [jobs, setJobs] = useState<Job[]>([])
+  const [total, setTotal] = useState(0)
+  const [source, setSource] = useState<'database' | 'demo'>('database')
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [askJob, setAskJob] = useState<Job | null>(null)
+  const [askOpen, setAskOpen] = useState(false)
+  // The board draws 60 roles at a time. The rest wait for the button, so the
+  // page stays quick however many roles the database holds.
+  const [shown, setShown] = useState(10)
+  const [cta, setCta] = useState<HomepageCta>(DEFAULT_CTA)
+  const [footerLinks, setFooterLinks] = useState<FooterLink[]>(DEFAULT_FOOTER_LINKS)
+
+  // Three answers, one view: the employer boards of well-known companies, the
+  // remote roles, then the newest roles to fill the rest of the list. A role
+  // that appears twice is shown once.
+  useEffect(() => {
+    const controller = new AbortController()
+    let cancelled = false
+    setLoading(true)
+
+    const base = { ...filters, q: query.trim() }
+    Promise.all([
+      jobRepository.list({ ...base, workType: 'Remote' }, controller.signal),
+      jobRepository.list(base, controller.signal),
+      fetchFeaturedJobs(controller.signal),
+    ])
+      .then(([remote, all, featured]) => {
+        if (cancelled) return
+        const featuredJobs = featured.filter((job) => matchesJob(job, base) && isEnglishListing(job))
+        const featuredKeys = new Set(featuredJobs.map(roleKey))
+        const seen = new Set<string>()
+        const merged: Job[] = []
+
+        for (const job of featuredJobs) {
+          if (seen.has(job.id)) continue
+          seen.add(job.id)
+          merged.push(job)
+        }
+        for (const job of [...remote.jobs, ...all.jobs]) {
+          if (seen.has(job.id) || featuredKeys.has(roleKey(job))) continue
+          seen.add(job.id)
+          merged.push(job)
+        }
+
+        setJobs(merged.filter(isEnglishListing).sort(rank))
+        setShown(10)
+        setTotal(all.total + featuredJobs.length)
+        setSource(all.source)
+        setError(null)
+        setLoading(false)
+      })
+      .catch((reason: unknown) => {
+        if (cancelled) return
+        if (reason instanceof DOMException && reason.name === 'AbortError') return
+        console.error('[jobora] job board failed', reason)
+        setError('Could not load the jobs. Check your connection and try again.')
+        setLoading(false)
+      })
+
+    return () => {
+      cancelled = true
+      controller.abort()
+    }
+  }, [query, filters])
+
+  // A tap outside the card and its button closes the card.
+  useEffect(() => {
+    if (!filterOpen) return
+    function onPointerDown(event: MouseEvent) {
+      if (!dockRef.current?.contains(event.target as Node)) setFilterOpen(false)
+    }
+    document.addEventListener('mousedown', onPointerDown)
+    return () => document.removeEventListener('mousedown', onPointerDown)
+  }, [filterOpen])
+
+  useEffect(() => {
+    let cancelled = false
+    Promise.all([getHomepageCta(), getFooterLinks()])
+      .then(([nextCta, nextLinks]) => {
+        if (cancelled) return
+        setCta(nextCta)
+        setFooterLinks(nextLinks)
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  const patchFilters = (patch: Partial<Filters>) => setFilters((prev) => ({ ...prev, ...patch }))
+
+  // How many filters are on, for the badge on the fixed button.
+  const activeFilters = Object.values(filters).filter((value) => value !== '' && value !== false).length
+
+  const countries = useMemo(
+    () => [...new Set(CITIES.map((city) => city.country))].sort((a, b) => a.localeCompare(b)),
+    [],
+  )
+
+  const companies = useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const job of jobs) {
+      if (!job.company) continue
+      counts.set(job.company, (counts.get(job.company) ?? 0) + 1)
+    }
+    // A name a visitor knows comes first, then the busiest employers.
+    return [...counts.entries()]
+      .sort((a, b) => Number(isKnownEmployer(b[0])) - Number(isKnownEmployer(a[0])) || b[1] - a[1] || a[0].localeCompare(b[0]))
+      .slice(0, 16)
+      .map(([name, count]) => ({ name, count }))
+  }, [jobs])
+
+  const remoteCount = useMemo(
+    () => jobs.filter((job) => job.workArrangement === 'Remote').length,
+    [jobs],
+  )
+  const salaryCount = useMemo(() => jobs.filter((job) => job.salary).length, [jobs])
+
+  const suggestions = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    if (!q) return []
+    return CITIES.filter(
+      (city) => city.name.toLowerCase().includes(q) || city.country.toLowerCase().includes(q),
+    )
+      .sort((a, b) => b.companies - a.companies)
+      .slice(0, 6)
+  }, [query])
+
+  const cityCompanies = useMemo(
+    () => new Map(CITIES.map((city) => [city.id, city.companies])),
+    [],
+  )
+
+  // The link stays public. Clicking it without an account opens the account
+  // card, and the role is kept for the trip through sign-up.
+  const applyFrom = (job: Job) => {
+    savePendingJob(job)
+    setAskJob(job)
+    setAskOpen(true)
+  }
+
+  return (
+    <div className="jobs-page">
+      <TopBar
+        query={query}
+        onQueryChange={setQuery}
+        suggestions={suggestions}
+        cityCompanies={cityCompanies}
+        onPickCity={(id) => {
+          const city = CITIES.find((entry) => entry.id === id)
+          if (city) setQuery(city.name)
+        }}
+        openRoles={total}
+      />
+
+      <main className="jobs-main">
+        <section className="jobs-hero" aria-labelledby="jobs-hook">
+          <div className="jobs-hero-copy">
+            <p className="jobs-eyebrow">
+              <span className="dot" />
+              Live roles worldwide
+            </p>
+            <h1 className="jobs-hook" id="jobs-hook">
+              Green job opportunities from around the world.
+            </h1>
+            <p className="jobs-lead">
+              Well-known employers come first, then remote roles. Every card shows the company, the
+              city and the salary when the employer publishes it. Open the apply link with a free
+              account.
+            </p>
+
+            <div className="jobs-stats">
+              <div className="jobs-stat">
+                <strong className="is-green">{formatNumber(total)}</strong>
+                <span>open roles</span>
+              </div>
+              <div className="jobs-stat">
+                <strong>{formatNumber(remoteCount)}</strong>
+                <span>remote in list</span>
+              </div>
+              <div className="jobs-stat">
+                <strong>{formatNumber(salaryCount)}</strong>
+                <span>show a salary</span>
+              </div>
+            </div>
+          </div>
+
+          <aside className="jobs-cta ui-card">
+            <span className="jobs-cta-icon" aria-hidden="true">
+              <Lock size={17} />
+            </span>
+            <h2 className="jobs-cta-title">{cta.title}</h2>
+            <p className="jobs-cta-text">{cta.text}</p>
+            <Button
+              variant="primary"
+              size="lg"
+              block
+              iconAfter={<ArrowUpRight size={16} aria-hidden="true" />}
+              onClick={() => {
+                setAskJob(null)
+                setAskOpen(true)
+              }}
+            >
+              {cta.buttonLabel}
+            </Button>
+            <Button
+              variant="secondary"
+              block
+              className="jobs-cta-map"
+              icon={<Globe size={16} aria-hidden="true" />}
+              onClick={() => navigate('/home')}
+            >
+              Open the map
+            </Button>
+            <p className="jobs-cta-note">{cta.note}</p>
+          </aside>
+        </section>
+
+        {companies.length > 0 && (
+          <section className="jobs-companies" aria-label="Companies hiring now">
+            <div className="jobs-companies-head">
+              <h2 className="jobs-companies-title">Companies hiring now</h2>
+              <span className="jobs-companies-hint">Moving right · hover to pause</span>
+            </div>
+            <div className="company-marquee">
+              <div className="company-track">
+                {[...companies, ...companies].map((company, index) => (
+                  <div className="company-card" key={`${company.name}-${index}`} aria-hidden={index >= companies.length}>
+                    <CompanyLogo name={company.name} size="sm" />
+                    <span className="company-copy">
+                      <span className="company-name">{company.name}</span>
+                      <span className="company-meta">
+                        {formatNumber(company.count)} {company.count === 1 ? 'open role' : 'open roles'}
+                      </span>
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </section>
+        )}
+
+        <section className="jobs-board" aria-labelledby="jobs-board-title">
+          <div className="jobs-board-head">
+            <div>
+              <h2 className="jobs-board-title" id="jobs-board-title">
+                Open roles
+              </h2>
+              <p className="jobs-board-sub">
+                {loading
+                  ? 'Loading roles'
+                  : `${formatNumber(jobs.length)} of ${formatNumber(total)} roles · well-known employers first`}
+              </p>
+            </div>
+            <div className="jobs-board-actions">
+              <Button variant="secondary" icon={<Globe size={15} aria-hidden="true" />} onClick={() => navigate('/home')}>
+                Map
+              </Button>
+            </div>
+          </div>
+
+          {loading && jobs.length === 0 && (
+            <div role="status">
+              <span className="sr-only">Loading roles</span>
+              <JobListSkeleton count={4} />
+            </div>
+          )}
+
+          {!loading && error && (
+            <EmptyState tone="error" icon={<TriangleAlert size={20} />}>
+              {error}
+            </EmptyState>
+          )}
+
+          {!loading && !error && jobs.length === 0 && (
+            <EmptyState icon={<SearchX size={20} />}>
+              No roles match this search. Clear the search to see more.
+            </EmptyState>
+          )}
+
+          <StaggerGroup className="jobs-list">
+            {jobs.slice(0, shown).map((job, index) => (
+              <StaggerItem key={job.id} index={index}>
+                <JobCard
+                  job={job}
+                  action={<ApplyAction job={job} unlocked={Boolean(session)} onRequireAuth={applyFrom} />}
+                />
+              </StaggerItem>
+            ))}
+          </StaggerGroup>
+
+          {jobs.length > shown && (
+            <>
+              <div className="jobs-teaser ui-card">
+                more remote and fresh jobs to browse
+              </div>
+              <div className="jobs-more">
+                <Button onClick={() => setShown((count) => count + 60)}>more jobs</Button>
+                <span className="jobs-more-hint">
+                  {formatNumber(jobs.length - shown)} more below
+                </span>
+              </div>
+              <footer className="site-page-foot">
+                {footerLinks.map((link, index) => (
+                  <span key={`${link.label}-${index}`} className="site-page-foot-item">
+                    {index > 0 && <span aria-hidden="true">·</span>}
+                    {link.url.startsWith('/') ? (
+                      <button type="button" onClick={() => navigate(link.url)}>
+                        {link.label}
+                      </button>
+                    ) : (
+                      <a href={link.url}>{link.label}</a>
+                    )}
+                  </span>
+                ))}
+              </footer>
+            </>
+          )}
+
+          <p className="jobs-note">
+            {source === 'database'
+              ? 'Live roles from the Jobora database and the public job boards of well-known employers. A role can close at any time.'
+              : 'Demonstration roles — the Jobora database is not connected.'}
+          </p>
+        </section>
+      </main>
+
+      {/* The filters stay in reach at the bottom of the list. */}
+      <div className="jobs-filter-dock" ref={dockRef}>
+        {filterOpen && (
+          <ListFilterCard
+            filters={filters}
+            countries={countries}
+            resultCount={jobs.length}
+            onChange={patchFilters}
+            onReset={() => setFilters(EMPTY_FILTERS)}
+            onClose={() => setFilterOpen(false)}
+          />
+        )}
+        <Button
+          variant="primary"
+          size="lg"
+          className={`jobs-filter-fab${activeFilters > 0 ? ' is-active' : ''}`}
+          aria-expanded={filterOpen}
+          aria-controls="jobs-filter-card"
+          icon={<SlidersHorizontal size={16} aria-hidden="true" />}
+          onClick={() => setFilterOpen((open) => !open)}
+        >
+          Filters
+          {activeFilters > 0 && <span className="jobs-filter-fab-count">{activeFilters}</span>}
+        </Button>
+      </div>
+
+      {askOpen && <AuthPrompt job={askJob} onClose={() => setAskOpen(false)} />}
+    </div>
+  )
+}

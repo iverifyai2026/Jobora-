@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
+import { CircleCheck, Eye, EyeOff, Lock } from 'lucide-react'
 import AuthShell from '../components/AuthShell'
+import { Button, Input } from '../components/ui'
 import { useAuth } from '../lib/auth'
 import { readPendingJob } from '../lib/pendingJob'
 import { useRouter } from '../lib/router'
@@ -12,16 +14,6 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
 
 function isEmail(value: string): boolean {
   return EMAIL_PATTERN.test(value.trim())
-}
-
-function EyeIcon({ off }: { off: boolean }) {
-  return (
-    <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
-      <path d="M2.5 12S6 6.5 12 6.5 21.5 12 21.5 12 18 17.5 12 17.5 2.5 12 2.5 12Z" />
-      <circle cx="12" cy="12" r="3" />
-      {off && <path d="M4 20 20 4" />}
-    </svg>
-  )
 }
 
 export default function AuthPage({ mode }: { mode: Mode }) {
@@ -103,11 +95,9 @@ export default function AuthPage({ mode }: { mode: Mode }) {
   if (sentTo) {
     return (
       <AuthShell>
-        <div className="auth-done" role="status">
+        <div className="auth-done ui-card" role="status">
           <span className="auth-done-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.2">
-              <path d="m5 13 4 4 10-10" />
-            </svg>
+            <CircleCheck size={22} />
           </span>
           <h1 className="auth-title">Check your inbox.</h1>
           <p className="auth-lead">
@@ -115,9 +105,9 @@ export default function AuthPage({ mode }: { mode: Mode }) {
             creating your account. The link brings you straight back to Jobora.
           </p>
           {resendNote && <p className="auth-hint">{resendNote}</p>}
-          <button type="button" className="auth-submit" onClick={() => navigate('/login', { replace: true })}>
+          <Button variant="primary" size="lg" block onClick={() => navigate('/login', { replace: true })}>
             Go to sign in
-          </button>
+          </Button>
           <button type="button" className="auth-link-btn" onClick={onResend}>
             Resend the confirmation email
           </button>
@@ -141,10 +131,7 @@ export default function AuthPage({ mode }: { mode: Mode }) {
       {pending && (
         <div className="auth-pending">
           <span className="auth-pending-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9">
-              <rect x="5" y="11" width="14" height="9" rx="2" />
-              <path d="M8 11V8a4 4 0 0 1 8 0v3" />
-            </svg>
+            <Lock size={15} />
           </span>
           <span>
             {isSignup ? 'Finish signing up to unlock' : 'Sign in to unlock'}{' '}
@@ -170,82 +157,62 @@ export default function AuthPage({ mode }: { mode: Mode }) {
         )}
 
         {isSignup && (
-          <div className={`field${errors.name ? ' has-error' : ''}`}>
-            <label htmlFor="full-name">Full name</label>
-            <input
-              id="full-name"
-              name="name"
-              type="text"
-              autoComplete="name"
-              placeholder="Ada Lovelace"
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              onBlur={() => setErrors((prev) => ({ ...prev, name: isSignup && name.trim().length < 2 ? 'Enter your full name.' : undefined }))}
-              aria-invalid={Boolean(errors.name)}
-              aria-describedby={errors.name ? 'full-name-error' : undefined}
-              required
-            />
-            {errors.name && (
-              <p className="field-error" id="full-name-error">
-                {errors.name}
-              </p>
-            )}
-          </div>
-        )}
-
-        <div className={`field${errors.email ? ' has-error' : ''}`}>
-          <label htmlFor="email">Email address</label>
-          <input
-            id="email"
-            name="email"
-            type="email"
-            inputMode="email"
-            autoComplete="email"
-            placeholder="you@company.com"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            onBlur={() =>
-              setErrors((prev) => ({
-                ...prev,
-                email: !email.trim() ? 'Enter your email address.' : isEmail(email) ? undefined : 'Enter a valid email address.',
-              }))
-            }
-            aria-invalid={Boolean(errors.email)}
-            aria-describedby={errors.email ? 'email-error' : undefined}
+          <Input
+            id="full-name"
+            name="name"
+            label="Full name"
+            type="text"
+            autoComplete="name"
+            placeholder="Ada Lovelace"
+            value={name}
+            error={errors.name}
+            onChange={(event) => setName(event.target.value)}
+            onBlur={() => setErrors((prev) => ({ ...prev, name: isSignup && name.trim().length < 2 ? 'Enter your full name.' : undefined }))}
             required
           />
-          {errors.email && (
-            <p className="field-error" id="email-error">
-              {errors.email}
-            </p>
-          )}
-        </div>
+        )}
 
-        <div className={`field${errors.password ? ' has-error' : ''}`}>
-          <label htmlFor="password">Password</label>
-          <div className="field-input">
-            <input
-              id="password"
-              name="password"
-              type={showPassword ? 'text' : 'password'}
-              autoComplete={isSignup ? 'new-password' : 'current-password'}
-              placeholder={isSignup ? 'At least 8 characters' : 'Your password'}
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              onBlur={() =>
-                setErrors((prev) => ({
-                  ...prev,
-                  password: !password
-                    ? 'Enter your password.'
-                    : isSignup && password.length < 8
-                      ? 'Use at least 8 characters.'
-                      : undefined,
-                }))
-              }
-              aria-invalid={Boolean(errors.password)}
-              aria-describedby={errors.password ? 'password-error' : undefined}
-              required
-            />
+        <Input
+          id="email"
+          name="email"
+          label="Email address"
+          type="email"
+          inputMode="email"
+          autoComplete="email"
+          placeholder="you@company.com"
+          value={email}
+          error={errors.email}
+          onChange={(event) => setEmail(event.target.value)}
+          onBlur={() =>
+            setErrors((prev) => ({
+              ...prev,
+              email: !email.trim() ? 'Enter your email address.' : isEmail(email) ? undefined : 'Enter a valid email address.',
+            }))
+          }
+          required
+        />
+
+        <Input
+          id="password"
+          name="password"
+          label="Password"
+          type={showPassword ? 'text' : 'password'}
+          autoComplete={isSignup ? 'new-password' : 'current-password'}
+          placeholder={isSignup ? 'At least 8 characters' : 'Your password'}
+          value={password}
+          error={errors.password}
+          onChange={(event) => setPassword(event.target.value)}
+          onBlur={() =>
+            setErrors((prev) => ({
+              ...prev,
+              password: !password
+                ? 'Enter your password.'
+                : isSignup && password.length < 8
+                  ? 'Use at least 8 characters.'
+                  : undefined,
+            }))
+          }
+          trailing={
             <button
               type="button"
               className="reveal-btn"
@@ -253,38 +220,30 @@ export default function AuthPage({ mode }: { mode: Mode }) {
               aria-label={showPassword ? 'Hide password' : 'Show password'}
               aria-pressed={showPassword}
             >
-              <EyeIcon off={showPassword} />
+              {showPassword ? <EyeOff size={17} aria-hidden="true" /> : <Eye size={17} aria-hidden="true" />}
             </button>
-          </div>
-          {errors.password && (
-            <p className="field-error" id="password-error">
-              {errors.password}
-            </p>
-          )}
-        </div>
+          }
+          required
+        />
 
         {isSignup && (
-          <div className={`field${errors.confirm ? ' has-error' : ''}`}>
-            <label htmlFor="confirm-password">Confirm password</label>
-            <div className="field-input">
-              <input
-                id="confirm-password"
-                name="confirm"
-                type={showConfirm ? 'text' : 'password'}
-                autoComplete="new-password"
-                placeholder="Repeat your password"
-                value={confirm}
-                onChange={(event) => setConfirm(event.target.value)}
-                onBlur={() =>
-                  setErrors((prev) => ({
-                    ...prev,
-                    confirm: confirm === password ? undefined : 'The passwords do not match.',
-                  }))
-                }
-                aria-invalid={Boolean(errors.confirm)}
-                aria-describedby={errors.confirm ? 'confirm-error' : undefined}
-                required
-              />
+          <Input
+            id="confirm-password"
+            name="confirm"
+            label="Confirm password"
+            type={showConfirm ? 'text' : 'password'}
+            autoComplete="new-password"
+            placeholder="Repeat your password"
+            value={confirm}
+            error={errors.confirm}
+            onChange={(event) => setConfirm(event.target.value)}
+            onBlur={() =>
+              setErrors((prev) => ({
+                ...prev,
+                confirm: confirm === password ? undefined : 'The passwords do not match.',
+              }))
+            }
+            trailing={
               <button
                 type="button"
                 className="reveal-btn"
@@ -292,15 +251,11 @@ export default function AuthPage({ mode }: { mode: Mode }) {
                 aria-label={showConfirm ? 'Hide password confirmation' : 'Show password confirmation'}
                 aria-pressed={showConfirm}
               >
-                <EyeIcon off={showConfirm} />
+                {showConfirm ? <EyeOff size={17} aria-hidden="true" /> : <Eye size={17} aria-hidden="true" />}
               </button>
-            </div>
-            {errors.confirm && (
-              <p className="field-error" id="confirm-error">
-                {errors.confirm}
-              </p>
-            )}
-          </div>
+            }
+            required
+          />
         )}
 
         {!isSignup && (
@@ -311,7 +266,7 @@ export default function AuthPage({ mode }: { mode: Mode }) {
           </div>
         )}
 
-        <button className="auth-submit" type="submit" disabled={busy}>
+        <Button variant="primary" size="lg" block type="submit" disabled={busy}>
           {busy ? (
             <>
               <span className="auth-spinner" aria-hidden="true" />
@@ -322,7 +277,7 @@ export default function AuthPage({ mode }: { mode: Mode }) {
           ) : (
             'Sign In'
           )}
-        </button>
+        </Button>
 
         {isSignup && (
           <p className="auth-legal">

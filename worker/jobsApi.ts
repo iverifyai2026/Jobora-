@@ -79,7 +79,12 @@ function mapRow(row: Record<string, unknown>): Job {
     country,
     lat,
     lng,
-    locationSource: lat !== null && lng !== null ? 'job-record' : 'unresolved',
+    locationSource:
+      row.location_source === 'city-record'
+        ? 'city-record'
+        : lat !== null && lng !== null
+          ? 'job-record'
+          : 'unresolved',
     employmentType: (row.employment_type_derived as Job['employmentType']) ?? null,
     workArrangement: (row.work_arrangement_derived as Job['workArrangement']) ?? null,
     role: (row.role as Job['role']) ?? null,
@@ -186,8 +191,8 @@ export async function handleJobs(request: Request, env: Env): Promise<JobsResult
     filters.country = code
   }
 
-  const fallback = listMode ? 300 : 2500
-  const cap = listMode ? 300 : 5000
+  const fallback = listMode ? 300 : 10000
+  const cap = listMode ? 300 : 10000
   const requested = Number(url.searchParams.get('limit') ?? fallback)
   const limit = Number.isFinite(requested) && requested > 0 ? Math.min(cap, Math.floor(requested)) : fallback
 
