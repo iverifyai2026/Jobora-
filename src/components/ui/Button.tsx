@@ -1,4 +1,7 @@
 import type { AnchorHTMLAttributes, ButtonHTMLAttributes, ReactNode } from 'react'
+import { motion, useReducedMotion } from 'framer-motion'
+import type { HTMLMotionProps } from 'framer-motion'
+import { easeOutFast } from './motion'
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger'
 type Size = 'sm' | 'md' | 'lg'
@@ -29,6 +32,7 @@ export default function Button({
   children,
   ...rest
 }: ButtonProps) {
+  const reduceMotion = useReducedMotion()
   const classes = [
     'ui-btn',
     `ui-btn--${variant}`,
@@ -50,15 +54,28 @@ export default function Button({
   if (typeof (rest as ButtonAsLink).href === 'string') {
     const { href, ...anchorProps } = rest as ButtonAsLink
     return (
-      <a className={classes} href={href} {...anchorProps}>
+      <motion.a
+        className={classes}
+        href={href}
+        whileTap={reduceMotion ? undefined : { scale: 0.98 }}
+        transition={easeOutFast}
+        {...(anchorProps as unknown as HTMLMotionProps<'a'>)}
+      >
         {content}
-      </a>
+      </motion.a>
     )
   }
 
+  const buttonProps = rest as ButtonHTMLAttributes<HTMLButtonElement>
   return (
-    <button type="button" className={classes} {...(rest as ButtonHTMLAttributes<HTMLButtonElement>)}>
+    <motion.button
+      type="button"
+      className={classes}
+      whileTap={buttonProps.disabled || reduceMotion ? undefined : { scale: 0.98 }}
+      transition={easeOutFast}
+      {...(buttonProps as unknown as HTMLMotionProps<'button'>)}
+    >
       {content}
-    </button>
+    </motion.button>
   )
 }

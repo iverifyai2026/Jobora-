@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { ArrowUpRight, CalendarDays, Check, FileText, TriangleAlert } from 'lucide-react'
 import ArticleBody from '../components/ArticleBody'
 import SiteHeader from '../components/SiteHeader'
-import { Button, Chip, EmptyState, Skeleton } from '../components/ui'
+import { Button, Chip, EmptyState, Skeleton, StaggerGroup, StaggerItem } from '../components/ui'
 import { articleDate, articlePath, listArticles } from '../lib/articles'
 import type { Article, ArticleSection } from '../lib/articles'
 import { useRouter } from '../lib/router'
@@ -91,11 +91,11 @@ export default function SitePage({ slug }: { slug: Slug }) {
 
         {/* A blog post has its own address and page, so the blog lists links. */}
         {section === 'blog' && articles.length > 0 && (
-          <section className="site-articles site-blog-grid" aria-label="Blog posts">
-            {articles.map((article) => (
+          <StaggerGroup as="section" className="site-articles site-blog-grid" aria-label="Blog posts">
+            {articles.map((article, index) => (
+              <StaggerItem key={article.id} index={index}>
               <a
                 className="site-article site-article-link"
-                key={article.id}
                 href={articlePath(article.id)}
                 onClick={(event) => {
                   event.preventDefault()
@@ -117,8 +117,9 @@ export default function SitePage({ slug }: { slug: Slug }) {
                   <ArrowUpRight size={16} />
                 </span>
               </a>
+              </StaggerItem>
             ))}
-          </section>
+          </StaggerGroup>
         )}
 
         {section && section !== 'blog' && articles.length > 0 && (

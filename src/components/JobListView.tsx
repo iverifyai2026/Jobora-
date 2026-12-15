@@ -2,7 +2,7 @@ import type { CSSProperties } from 'react'
 import { ArrowUpRight, FilterX, TriangleAlert } from 'lucide-react'
 import type { Job } from '../data/jobs'
 import { formatNumber } from '../lib/filters'
-import { ApplyAction, Button, EmptyState, JobCard, JobListSkeleton } from './ui'
+import { ApplyAction, Button, EmptyState, JobCard, JobListSkeleton, StaggerGroup, StaggerItem } from './ui'
 
 type Props = {
   jobs: Job[]
@@ -67,15 +67,16 @@ export default function JobListView({
         )}
 
         {jobs.length > 0 && (
-          <div className="job-list-grid">
-            {jobs.map((job) => (
-              <JobCard
-                key={job.id}
-                job={job}
-                action={<ApplyAction job={job} unlocked={unlocked} onRequireAuth={onRequireAuth} />}
-              />
+          <StaggerGroup className="job-list-grid">
+            {jobs.map((job, index) => (
+              <StaggerItem key={job.id} index={index}>
+                <JobCard
+                  job={job}
+                  action={<ApplyAction job={job} unlocked={unlocked} onRequireAuth={onRequireAuth} />}
+                />
+              </StaggerItem>
             ))}
-          </div>
+          </StaggerGroup>
         )}
       </div>
 

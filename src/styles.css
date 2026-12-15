@@ -8,7 +8,7 @@
   --text: #f2f6f0;
   --text-soft: #c9d3cb;
   --muted: #8d9a91;
-  --dim: #6c786f;
+  --dim: #808d84;
   --accent: #c6ff3f;
   --accent-strong: #a8f52a;
   --accent-ink: #0a1205;
@@ -81,11 +81,11 @@
   --text: #0d1712;
   --text-soft: #3d4c43;
   --muted: #57685d;
-  --dim: #7b897f;
+  --dim: #5f6e64;
   --accent: #b6ef2a;
   --accent-strong: #9ed617;
   --accent-ink: #0a1205;
-  --accent-text: #4a8700;
+  --accent-text: #3f7600;
   --accent-text-dim: #3f7200;
   --accent-hover: #c9ff5c;
   --accent-soft: rgba(120, 180, 0, 0.12);
@@ -99,7 +99,7 @@
   --field-bg: #ffffff;
   --field-border: #d3dccd;
   --field-border-hover: #b7c4ae;
-  --placeholder: #7c8a80;
+  --placeholder: #5f6e64;
   --hover: #edf2e7;
   --hairline: rgba(13, 23, 18, 0.1);
   --menu-shadow: 0 22px 50px rgba(19, 34, 24, 0.16);
@@ -523,7 +523,7 @@ button {
 }
 
 .maplibregl-canvas:focus-visible {
-  outline: 2px solid var(--accent-border);
+  outline: 2px solid var(--accent-text);
   outline-offset: -2px;
 }
 
@@ -773,7 +773,7 @@ button {
 }
 
 .city-card:focus-visible .city-card-pill {
-  outline: 2px solid var(--accent-border);
+  outline: 2px solid var(--accent-text);
   outline-offset: 2px;
   box-shadow: var(--glow-accent);
 }
@@ -1037,7 +1037,7 @@ button {
 }
 
 .city-job-locked:focus-visible {
-  outline: 2px solid var(--accent-border);
+  outline: 2px solid var(--accent-text);
   outline-offset: 2px;
 }
 
@@ -1207,7 +1207,6 @@ button {
   border-radius: var(--radius-card);
   box-shadow: var(--panel-shadow);
   backdrop-filter: blur(10px);
-  animation: preview-in 0.18s ease;
 }
 
 @keyframes preview-in {
@@ -3205,7 +3204,7 @@ button {
 }
 
 .list-toggle:focus-visible {
-  outline: 2px solid var(--accent-border);
+  outline: 2px solid var(--accent-text);
   outline-offset: 2px;
 }
 
@@ -3466,7 +3465,7 @@ button {
 }
 
 .job-row-lock:focus-visible {
-  outline: 2px solid var(--accent-border);
+  outline: 2px solid var(--accent-text);
   outline-offset: 2px;
 }
 
@@ -3693,7 +3692,7 @@ button {
 .jobs-cta-primary:focus-visible,
 .jobs-cta-map:focus-visible,
 .jobs-map-btn:focus-visible {
-  outline: 2px solid var(--accent-border);
+  outline: 2px solid var(--accent-text);
   outline-offset: 2px;
 }
 
@@ -4175,7 +4174,7 @@ button {
 .jobs-filter-close:focus-visible,
 .jobs-filter-reset:focus-visible,
 .jobs-filter-apply:focus-visible {
-  outline: 2px solid var(--accent-border);
+  outline: 2px solid var(--accent-text);
   outline-offset: 2px;
 }
 
@@ -4300,7 +4299,7 @@ button {
    ========================================================================== */
 
 :where(a, button, input, select, textarea, [tabindex]):focus-visible {
-  outline: 2px solid var(--accent-border);
+  outline: 2px solid var(--accent-text);
   outline-offset: 2px;
 }
 
@@ -4335,8 +4334,8 @@ button {
   white-space: nowrap;
   text-decoration: none;
   cursor: pointer;
-  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease,
-    transform 0.16s ease;
+  transition: background-color 0.18s ease-out, border-color 0.18s ease-out, color 0.18s ease-out,
+    box-shadow 0.18s ease-out;
 }
 
 .ui-btn--sm {
@@ -4360,12 +4359,9 @@ button {
   cursor: not-allowed;
 }
 
-.ui-btn:active:not(:disabled) {
-  transform: translateY(1px);
-}
-
 .ui-btn:focus-visible {
-  outline: none;
+  outline: 2px solid var(--accent-text);
+  outline-offset: 2px;
   border-color: var(--accent-border);
   box-shadow: var(--glow-accent);
 }
@@ -4466,7 +4462,8 @@ button {
 }
 
 .ui-chip--interactive:focus-visible {
-  outline: none;
+  outline: 2px solid var(--accent-text);
+  outline-offset: 2px;
   border-color: var(--accent-border);
   box-shadow: var(--glow-accent);
 }
@@ -4535,7 +4532,7 @@ button {
 }
 
 .ui-input:focus-within {
-  border-color: var(--accent-border);
+  border-color: var(--accent-text);
   box-shadow: var(--glow-accent);
 }
 
@@ -5026,7 +5023,8 @@ button {
 .menu-item:focus-visible,
 .account-item:focus-visible,
 .suggestions button:focus-visible {
-  outline: none;
+  outline: 2px solid var(--accent-text);
+  outline-offset: -2px;
   box-shadow: var(--glow-accent);
 }
 
@@ -5427,7 +5425,7 @@ button {
   border: 1px solid var(--panel-border);
   border-radius: var(--radius-card);
   background: var(--panel-bg);
-  transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+  transition: border-color 0.2s ease-out, box-shadow 0.2s ease-out, background-color 0.2s ease-out;
 }
 
 .job-card:hover {
@@ -6287,7 +6285,8 @@ button {
 }
 
 .list-toggle:focus-visible {
-  outline: none;
+  outline: 2px solid var(--accent-text);
+  outline-offset: 2px;
   border-color: var(--accent-border);
   box-shadow: var(--glow-accent);
 }
@@ -6551,7 +6550,6 @@ button {
   border-radius: var(--radius-card);
   background: var(--panel-bg);
   box-shadow: var(--card-shadow);
-  animation: preview-in 0.18s ease;
 }
 
 .job-preview > * {
@@ -6906,7 +6904,8 @@ button {
 }
 
 .site-nav-link:focus-visible {
-  outline: none;
+  outline: 2px solid var(--accent-text);
+  outline-offset: 2px;
   border-color: var(--accent-border);
   box-shadow: var(--glow-accent);
 }
@@ -7064,7 +7063,7 @@ button {
   background: var(--panel-bg);
   color: inherit;
   text-decoration: none;
-  transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
+  transition: border-color 0.2s ease-out, box-shadow 0.2s ease-out, transform 0.2s ease-out;
 }
 
 .site-article-link:hover {
@@ -7074,7 +7073,8 @@ button {
 }
 
 .site-article-link:focus-visible {
-  outline: none;
+  outline: 2px solid var(--accent-text);
+  outline-offset: 2px;
   border-color: var(--accent-border);
   box-shadow: var(--glow-accent);
 }
@@ -7293,5 +7293,33 @@ button {
   .site-article-link:hover {
     transform: none;
     transition: none;
+  }
+}
+
+/* ---------- motion helpers ---------- */
+
+.stagger-item {
+  min-width: 0;
+}
+
+.site-blog-grid > .stagger-item {
+  display: flex;
+}
+
+.site-blog-grid > .stagger-item > .site-article {
+  flex: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-btn,
+  .job-card,
+  .site-article,
+  .site-article-arrow,
+  .list-toggle {
+    transition: none;
+  }
+
+  .site-article-link:hover {
+    transform: none;
   }
 }

@@ -3,7 +3,7 @@ import { ArrowUpRight, Inbox, Lock } from 'lucide-react'
 import type { Job } from '../data/jobs'
 import type { CityGroup } from '../lib/cityCards'
 import { formatNumber } from '../lib/filters'
-import { Button, EmptyState, JobCard, Modal } from './ui'
+import { Button, EmptyState, JobCard, Modal, StaggerGroup, StaggerItem } from './ui'
 
 type Props = {
   city: CityGroup
@@ -49,15 +49,16 @@ export default function CityJobsPanel({ city, jobs, onClose, unlocked, onRequire
         </div>
       </header>
 
-      <div className="city-jobs-list">
+      <StaggerGroup className="city-jobs-list">
         {ordered.length === 0 && (
           <EmptyState icon={<Inbox size={20} />}>
             No roles in this city match the current filters.
           </EmptyState>
         )}
 
-        {ordered.map((job) => (
-          <JobCard key={job.id} compact job={job}>
+        {ordered.map((job, index) => (
+          <StaggerItem key={job.id} index={index}>
+          <JobCard compact job={job}>
             {unlocked ? (
               <div className="city-job-open">
                 <Button
@@ -97,8 +98,9 @@ export default function CityJobsPanel({ city, jobs, onClose, unlocked, onRequire
               </button>
             )}
           </JobCard>
+          </StaggerItem>
         ))}
-      </div>
+      </StaggerGroup>
 
       {!unlocked && ordered.length > 0 && (
         <footer className="city-jobs-foot">

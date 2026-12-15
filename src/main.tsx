@@ -1,5 +1,6 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { MotionConfig } from 'framer-motion'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import './styles.css'
 import App from './App'
@@ -12,7 +13,9 @@ createRoot(document.getElementById('root')!).render(
     <RouterProvider>
       <AuthProvider>
         <ToastProvider>
-          <App />
+          <MotionConfig reducedMotion="user">
+            <App />
+          </MotionConfig>
         </ToastProvider>
       </AuthProvider>
     </RouterProvider>

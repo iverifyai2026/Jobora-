@@ -1,6 +1,14 @@
 import { useEffect, useState } from 'react'
 import { Globe, SearchX, TriangleAlert } from 'lucide-react'
-import { ApplyAction, Button, EmptyState, JobCard, JobListSkeleton } from '../components/ui'
+import {
+  ApplyAction,
+  Button,
+  EmptyState,
+  JobCard,
+  JobListSkeleton,
+  StaggerGroup,
+  StaggerItem,
+} from '../components/ui'
 import type { Job } from '../data/jobs'
 import { useAuth } from '../lib/auth'
 import {
@@ -103,18 +111,19 @@ export default function CityJobsPage({ city }: { city: CityPage }) {
         )}
 
         {jobs.length > 0 && (
-          <section className="city-page-jobs" aria-label={`Open roles in ${city.name}`}>
-            {jobs.map((job) => (
-              <JobCard
-                key={job.id}
-                headingLevel={2}
-                job={job}
-                action={
-                  <ApplyAction job={job} unlocked={unlocked} onRequireAuth={() => navigate('/signup')} />
-                }
-              />
+          <StaggerGroup as="section" className="city-page-jobs" aria-label={`Open roles in ${city.name}`}>
+            {jobs.map((job, index) => (
+              <StaggerItem key={job.id} index={index}>
+                <JobCard
+                  headingLevel={2}
+                  job={job}
+                  action={
+                    <ApplyAction job={job} unlocked={unlocked} onRequireAuth={() => navigate('/signup')} />
+                  }
+                />
+              </StaggerItem>
             ))}
-          </section>
+          </StaggerGroup>
         )}
 
         <Button variant="primary" className="site-page-cta" onClick={() => navigate('/home')}>

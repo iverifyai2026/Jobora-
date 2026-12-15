@@ -3,7 +3,16 @@ import { ArrowUpRight, Globe, Lock, SearchX, SlidersHorizontal, TriangleAlert } 
 import AuthPrompt from '../components/AuthPrompt'
 import ListFilterCard from '../components/ListFilterCard'
 import TopBar from '../components/TopBar'
-import { ApplyAction, Button, CompanyLogo, EmptyState, JobCard, JobListSkeleton } from '../components/ui'
+import {
+  ApplyAction,
+  Button,
+  CompanyLogo,
+  EmptyState,
+  JobCard,
+  JobListSkeleton,
+  StaggerGroup,
+  StaggerItem,
+} from '../components/ui'
 import { CITIES } from '../data/cities'
 import { WELL_KNOWN_EMPLOYERS, type Job } from '../data/jobs'
 import { useAuth } from '../lib/auth'
@@ -318,15 +327,16 @@ export default function JobsHomePage() {
             </EmptyState>
           )}
 
-          <div className="jobs-list">
-            {jobs.slice(0, shown).map((job) => (
-              <JobCard
-                key={job.id}
-                job={job}
-                action={<ApplyAction job={job} unlocked={Boolean(session)} onRequireAuth={applyFrom} />}
-              />
+          <StaggerGroup className="jobs-list">
+            {jobs.slice(0, shown).map((job, index) => (
+              <StaggerItem key={job.id} index={index}>
+                <JobCard
+                  job={job}
+                  action={<ApplyAction job={job} unlocked={Boolean(session)} onRequireAuth={applyFrom} />}
+                />
+              </StaggerItem>
             ))}
-          </div>
+          </StaggerGroup>
 
           {jobs.length > shown && (
             <div className="jobs-more">

@@ -1,7 +1,8 @@
+import { motion, useReducedMotion } from 'framer-motion'
 import { ArrowUpRight, Banknote, Lock, MapPin, X } from 'lucide-react'
 import type { Job } from '../data/jobs'
 import { relativePosted } from '../lib/filters'
-import { Button, Chip, CompanyLogo } from './ui'
+import { Button, Chip, CompanyLogo, panelSpring } from './ui'
 
 type Props = {
   job: Job
@@ -13,9 +14,16 @@ type Props = {
 
 export default function JobPreview({ job, onClose, unlocked, onRequireAuth }: Props) {
   const remote = job.workArrangement === 'Remote'
+  const reduceMotion = useReducedMotion()
 
   return (
-    <aside className="job-preview ui-card" aria-label={`${job.title} at ${job.company}`}>
+    <motion.aside
+      className="job-preview ui-card"
+      aria-label={`${job.title} at ${job.company}`}
+      initial={reduceMotion ? { opacity: 0 } : { opacity: 0, x: 32 }}
+      animate={{ opacity: 1, x: 0 }}
+      transition={panelSpring}
+    >
       <div className="preview-head">
         <CompanyLogo name={job.company} size="lg" />
         <div className="preview-heading">
@@ -117,6 +125,6 @@ export default function JobPreview({ job, onClose, unlocked, onRequireAuth }: Pr
         <p className="preview-note">Demonstration listing — the Jobora database is not connected.</p>
       )}
       <p className="preview-id">Listing {job.id}</p>
-    </aside>
+    </motion.aside>
   )
 }

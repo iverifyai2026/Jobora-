@@ -1,10 +1,12 @@
 import type { ReactNode } from 'react'
+import { motion, useReducedMotion } from 'framer-motion'
 import { ArrowUpRight, Banknote, Clock, Lock, MapPin, Wifi } from 'lucide-react'
 import type { Job } from '../../data/jobs'
 import { relativePosted } from '../../lib/filters'
 import Button from './Button'
 import Chip from './Chip'
 import CompanyLogo from './CompanyLogo'
+import { easeOutFast } from './motion'
 
 export type JobTag = { label: string; tone?: 'accent' | 'neutral' }
 
@@ -49,6 +51,7 @@ export default function JobCard({
   children,
 }: JobCardProps) {
   const Heading = headingLevel === 2 ? 'h2' : 'h3'
+  const reduceMotion = useReducedMotion()
   const place = [job.city, job.country].filter(Boolean).join(', ')
   const unmapped = job.locationSource === 'unresolved'
   const remote = job.workArrangement === 'Remote'
@@ -60,7 +63,11 @@ export default function JobCard({
   const showMeta = location || remote || Boolean(job.workArrangement)
 
   return (
-    <article className={['job-card', compact ? 'job-card--compact' : '', className].filter(Boolean).join(' ')}>
+    <motion.article
+      className={['job-card', compact ? 'job-card--compact' : '', className].filter(Boolean).join(' ')}
+      whileHover={reduceMotion ? undefined : { y: -2 }}
+      transition={easeOutFast}
+    >
       <div className="job-card-top">
         <CompanyLogo name={job.company} size={compact ? 'sm' : 'md'} className="job-card-logo" />
         <div className="job-card-heading">
@@ -124,7 +131,7 @@ export default function JobCard({
       </div>
 
       {action && <div className="job-card-action">{action}</div>}
-    </article>
+    </motion.article>
   )
 }
 

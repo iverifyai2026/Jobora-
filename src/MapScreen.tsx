@@ -353,6 +353,7 @@ export default function MapScreen() {
 
         {selectedJob && (
           <JobPreview
+            key={selectedJob.id}
             job={selectedJob}
             onClose={() => setSelectedJob(null)}
             unlocked={Boolean(session)}
