@@ -1,60 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { ArrowUpRight, Globe, Lock, SlidersHorizontal } from 'lucide-react'
 import AuthPrompt from '../components/AuthPrompt'
 import ListFilterCard from '../components/ListFilterCard'
 import TopBar from '../components/TopBar'
+import { ApplyAction, Button, JobCard, JobListSkeleton } from '../components/ui'
 import { CITIES } from '../data/cities'
 import { WELL_KNOWN_EMPLOYERS, type Job } from '../data/jobs'
 import { useAuth } from '../lib/auth'
 import { companyLogoUrl } from '../lib/companyLogos'
-import { EMPTY_FILTERS, formatNumber, matchesJob, relativePosted } from '../lib/filters'
+import { EMPTY_FILTERS, formatNumber, matchesJob } from '../lib/filters'
 import type { Filters } from '../lib/filters'
 import { fetchFeaturedJobs, jobRepository } from '../lib/jobsRepository'
 import { isEnglishListing } from '../lib/language'
 import { savePendingJob } from '../lib/pendingJob'
 import { useRouter } from '../lib/router'
-
-function PinIcon() {
-  return (
-    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-      <path d="M12 21s7-6.3 7-11a7 7 0 1 0-14 0c0 4.7 7 11 7 11Z" />
-      <circle cx="12" cy="10" r="2.5" />
-    </svg>
-  )
-}
-
-function ArrowIcon() {
-  return (
-    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-      <path d="M7 17 17 7M9 7h8v8" />
-    </svg>
-  )
-}
-
-function GlobeIcon() {
-  return (
-    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9" aria-hidden="true">
-      <circle cx="12" cy="12" r="9" />
-      <path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3Z" />
-    </svg>
-  )
-}
-
-function FilterIcon() {
-  return (
-    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true">
-      <path d="M4 6h16l-6 7v5l-4 2v-7L4 6Z" />
-    </svg>
-  )
-}
-
-function LockIcon() {
-  return (
-    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.9" aria-hidden="true">
-      <rect x="5" y="11" width="14" height="9" rx="2" />
-      <path d="M8 11V8a4 4 0 0 1 8 0v3" />
-    </svg>
-  )
-}
 
 const KNOWN_EMPLOYERS = new Set(WELL_KNOWN_EMPLOYERS.map((name) => name.toLowerCase()))
 
@@ -302,29 +261,35 @@ export default function JobsHomePage() {
             </div>
           </div>
 
-          <aside className="jobs-cta">
+          <aside className="jobs-cta ui-card">
             <span className="jobs-cta-icon" aria-hidden="true">
-              <LockIcon />
+              <Lock size={17} />
             </span>
             <h2 className="jobs-cta-title">Apply links are free.</h2>
             <p className="jobs-cta-text">
               One account opens every application link and the company details behind it.
             </p>
-            <button
-              type="button"
-              className="jobs-cta-primary"
+            <Button
+              variant="primary"
+              size="lg"
+              block
+              iconAfter={<ArrowUpRight size={16} aria-hidden="true" />}
               onClick={() => {
                 setAskJob(null)
                 setAskOpen(true)
               }}
             >
               Unlock apply links
-              <ArrowIcon />
-            </button>
-            <button type="button" className="jobs-cta-map" onClick={() => navigate('/home')}>
-              <GlobeIcon />
+            </Button>
+            <Button
+              variant="secondary"
+              block
+              className="jobs-cta-map"
+              icon={<Globe size={16} aria-hidden="true" />}
+              onClick={() => navigate('/home')}
+            >
               Open the map
-            </button>
+            </Button>
             <p className="jobs-cta-note">Free to join · No card · Cancel any time</p>
           </aside>
         </section>
@@ -366,10 +331,9 @@ export default function JobsHomePage() {
               </p>
             </div>
             <div className="jobs-board-actions">
-              <button type="button" className="jobs-map-btn" onClick={() => navigate('/home')}>
-                <GlobeIcon />
+              <Button variant="secondary" icon={<Globe size={15} aria-hidden="true" />} onClick={() => navigate('/home')}>
                 Map
-              </button>
+              </Button>
             </div>
           </div>
 
@@ -380,9 +344,10 @@ export default function JobsHomePage() {
           )}
 
           {loading && jobs.length === 0 && (
-            <p className="jobs-state">
-              <span className="spinner" /> Loading roles
-            </p>
+            <div role="status">
+              <span className="sr-only">Loading roles</span>
+              <JobListSkeleton count={4} />
+            </div>
           )}
 
           {!loading && !error && jobs.length === 0 && (
@@ -390,78 +355,18 @@ export default function JobsHomePage() {
           )}
 
           <div className="jobs-list">
-            {jobs.slice(0, shown).map((job) => {
-              const place = [job.city, job.country].filter(Boolean).join(', ')
-              return (
-                <article className="job-row" key={job.id}>
-                  <div className="job-row-main">
-                    <div className="job-row-head">
-                      <h3 className="job-row-title">{job.title}</h3>
-                      {job.hiringNow && (
-                        <span className="job-row-now">
-                          <span className="dot" />
-                          Hiring now
-                        </span>
-                      )}
-                    </div>
-                    <p className="job-row-company">{job.company}</p>
-
-                    <p className="job-row-location">
-                      <PinIcon />
-                      <span>{place || 'Location not published'}</span>
-                    </p>
-
-                    <div className="job-row-tags">
-                      {job.workArrangement && (
-                        <span className={job.workArrangement === 'Remote' ? 'tag accent' : 'tag'}>
-                          {job.workArrangement}
-                        </span>
-                      )}
-                      {job.employmentType && <span className="tag">{job.employmentType}</span>}
-                      {job.seniority && <span className="tag">{job.seniority}</span>}
-                      {job.role && <span className="tag">{job.role}</span>}
-                    </div>
-
-                    <dl className="job-row-facts">
-                      <div>
-                        <dt>Salary</dt>
-                        <dd>{job.salary ?? 'Not disclosed'}</dd>
-                      </div>
-                      <div>
-                        <dt>Posted</dt>
-                        <dd>{relativePosted(job.postedDaysAgo)}</dd>
-                      </div>
-                    </dl>
-                  </div>
-
-                  <div className="job-row-action">
-                    {session ? (
-                      <a className="job-row-apply" href={job.url} target="_blank" rel="noreferrer">
-                        Apply now
-                        <ArrowIcon />
-                      </a>
-                    ) : (
-                      <button
-                        type="button"
-                        className="job-row-apply is-ask"
-                        onClick={() => applyFrom(job)}
-                        aria-label={`Apply to ${job.title}. An account unlocks the link.`}
-                      >
-                        Apply now
-                        <ArrowIcon />
-                      </button>
-                    )}
-                  </div>
-                </article>
-              )
-            })}
+            {jobs.slice(0, shown).map((job) => (
+              <JobCard
+                key={job.id}
+                job={job}
+                action={<ApplyAction job={job} unlocked={Boolean(session)} onRequireAuth={applyFrom} />}
+              />
+            ))}
           </div>
 
           {jobs.length > shown && (
             <div className="jobs-more">
-              <button type="button" className="jobs-more-btn" onClick={() => setShown((count) => count + 60)}>
-                Show more roles
-              </button>
+              <Button onClick={() => setShown((count) => count + 60)}>Show more roles</Button>
               <span className="jobs-more-hint">
                 {formatNumber(jobs.length - shown)} more below
               </span>
@@ -488,17 +393,18 @@ export default function JobsHomePage() {
             onClose={() => setFilterOpen(false)}
           />
         )}
-        <button
-          type="button"
+        <Button
+          variant="primary"
+          size="lg"
           className={`jobs-filter-fab${activeFilters > 0 ? ' is-active' : ''}`}
           aria-expanded={filterOpen}
           aria-controls="jobs-filter-card"
+          icon={<SlidersHorizontal size={16} aria-hidden="true" />}
           onClick={() => setFilterOpen((open) => !open)}
         >
-          <FilterIcon />
           Filters
           {activeFilters > 0 && <span className="jobs-filter-fab-count">{activeFilters}</span>}
-        </button>
+        </Button>
       </div>
 
       {askOpen && <AuthPrompt job={askJob} onClose={() => setAskOpen(false)} />}

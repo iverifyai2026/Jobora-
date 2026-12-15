@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
+import { LayoutDashboard, LogOut, PenLine } from 'lucide-react'
 import { isAdmin } from '../lib/articles'
 import { displayName, initialsFor, useAuth } from '../lib/auth'
 import { useRouter } from '../lib/router'
+import { Button } from './ui'
 
 /** Sign-in entry points for a visitor, or the account menu for a member. */
 export default function AccountMenu() {
@@ -31,12 +33,12 @@ export default function AccountMenu() {
   if (!user) {
     return (
       <div className="auth-actions">
-        <button type="button" className="btn-account" onClick={() => navigate('/login')}>
+        <Button variant="ghost" size="sm" onClick={() => navigate('/login')}>
           Sign in
-        </button>
-        <button type="button" className="btn-account btn-account-accent" onClick={() => navigate('/signup')}>
+        </Button>
+        <Button variant="primary" size="sm" onClick={() => navigate('/signup')}>
           Create account
-        </button>
+        </Button>
       </div>
     )
   }
@@ -72,6 +74,7 @@ export default function AccountMenu() {
               navigate('/dashboard')
             }}
           >
+            <LayoutDashboard size={15} aria-hidden="true" />
             My dashboard
           </button>
           {isAdmin(user) && (
@@ -84,6 +87,7 @@ export default function AccountMenu() {
                 navigate('/admin/articles')
               }}
             >
+              <PenLine size={15} aria-hidden="true" />
               Write articles
             </button>
           )}
@@ -97,6 +101,7 @@ export default function AccountMenu() {
               navigate('/')
             }}
           >
+            <LogOut size={15} aria-hidden="true" />
             Sign out
           </button>
         </div>

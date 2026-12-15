@@ -1,8 +1,10 @@
 import { useEffect } from 'react'
+import { X } from 'lucide-react'
 import { EMPLOYMENT_TYPE_OPTIONS, ROLE_OPTIONS, WORK_TYPE_OPTIONS } from '../data/jobs'
 import { formatNumber, isFiltering } from '../lib/filters'
 import type { Filters } from '../lib/filters'
 import { Dropdown } from './FilterBar'
+import { Button, Chip } from './ui'
 
 type Props = {
   filters: Filters
@@ -39,21 +41,18 @@ export default function ListFilterCard({
     <div className="jobs-filter-card" role="dialog" aria-label="Filters" id="jobs-filter-card">
       <div className="jobs-filter-head">
         <h2 className="jobs-filter-title">Filters</h2>
-        <button type="button" className="jobs-filter-close" onClick={onClose} aria-label="Close filters">
-          ×
-        </button>
+        <Button variant="ghost" size="sm" onClick={onClose} aria-label="Close filters" icon={<X size={16} />} />
       </div>
 
       <div className="chips jobs-filter-chips">
-        <button
-          type="button"
-          className={`chip toggle ${filters.hiringNow ? 'is-on' : ''}`}
-          aria-pressed={filters.hiringNow}
+        <Chip
           onClick={() => onChange({ hiringNow: !filters.hiringNow })}
+          active={filters.hiringNow}
+          pressed={filters.hiringNow}
+          icon={<span className="dot" />}
         >
-          <span className="dot" />
           Hiring now
-        </button>
+        </Chip>
 
         <Dropdown
           label="Role"
@@ -82,17 +81,12 @@ export default function ListFilterCard({
       </div>
 
       <div className="jobs-filter-foot">
-        <button
-          type="button"
-          className="jobs-filter-reset"
-          onClick={onReset}
-          disabled={!isFiltering(filters)}
-        >
+        <Button variant="secondary" onClick={onReset} disabled={!isFiltering(filters)}>
           Reset
-        </button>
-        <button type="button" className="jobs-filter-apply" onClick={onClose}>
+        </Button>
+        <Button variant="primary" className="jobs-filter-apply" onClick={onClose}>
           Show {formatNumber(resultCount)} {resultCount === 1 ? 'role' : 'roles'}
-        </button>
+        </Button>
       </div>
     </div>
   )

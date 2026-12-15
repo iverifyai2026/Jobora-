@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { Globe, List } from 'lucide-react'
 import CityJobsPanel from './components/CityJobsPanel'
 import FilterBar from './components/FilterBar'
 import JobListView from './components/JobListView'
@@ -28,26 +29,6 @@ import { useRouter } from './lib/router'
 import { useDayNightTheme } from './lib/theme'
 
 type Focus = { lat: number; lng: number; zoom: number; nonce: number }
-
-function ListIcon() {
-  return (
-    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true">
-      <path d="M8 6h12M8 12h12M8 18h12" />
-      <circle cx="4" cy="6" r="1" fill="currentColor" stroke="none" />
-      <circle cx="4" cy="12" r="1" fill="currentColor" stroke="none" />
-      <circle cx="4" cy="18" r="1" fill="currentColor" stroke="none" />
-    </svg>
-  )
-}
-
-function GlobeIcon() {
-  return (
-    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9" aria-hidden="true">
-      <circle cx="12" cy="12" r="9" />
-      <path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3Z" />
-    </svg>
-  )
-}
 
 export default function MapScreen() {
   const theme = useDayNightTheme()
@@ -300,7 +281,7 @@ export default function MapScreen() {
               : `Open the job list with ${formatNumber(listCount)} roles`
           }
         >
-          {listOpen ? <GlobeIcon /> : <ListIcon />}
+          {listOpen ? <Globe size={15} aria-hidden="true" /> : <List size={15} aria-hidden="true" />}
           <span className="list-toggle-label">{listOpen ? 'Map view' : 'List view'}</span>
           {!listOpen && listCount > 0 && <span className="list-toggle-badge">{formatNumber(listCount)}</span>}
         </button>

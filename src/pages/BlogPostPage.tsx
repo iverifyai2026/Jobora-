@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
+import { Globe } from 'lucide-react'
 import ArticleBody from '../components/ArticleBody'
+import { Button, Skeleton } from '../components/ui'
 import { articleDate, getArticle } from '../lib/articles'
 import type { Article } from '../lib/articles'
 import { useRouter } from '../lib/router'
@@ -70,9 +72,9 @@ export default function BlogPostPage({ id }: { id: string }) {
               ? 'The post may be unpublished or the address may be old. Open the blog for the current posts.'
               : 'Check your connection and reload the page.'}
           </p>
-          <button type="button" className="site-page-cta" onClick={() => navigate('/blog')}>
+          <Button variant="primary" className="site-page-cta" onClick={() => navigate('/blog')}>
             Open the blog
-          </button>
+          </Button>
         </div>
       </div>
     )
@@ -83,18 +85,19 @@ export default function BlogPostPage({ id }: { id: string }) {
       <div className="site-page-inner">
         <a className="brand site-page-brand" href="/home" aria-label="Jobora home">
           <span className="brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6">
-              <circle cx="12" cy="12" r="9" />
-              <path d="M3 12h18M12 3c2.6 2.6 2.6 15.4 0 18M12 3c-2.6 2.6-2.6 15.4 0 18" />
-            </svg>
+            <Globe size={18} strokeWidth={1.7} />
           </span>
           <span className="brand-name">jobora</span>
         </a>
 
         {state === 'loading' && (
-          <p className="site-page-note" role="status">
-            Loading the post…
-          </p>
+          <div className="site-article" role="status">
+            <span className="sr-only">Loading the post…</span>
+            <Skeleton width="58%" height={28} />
+            <Skeleton width="24%" height={10} />
+            <Skeleton width="94%" height={13} />
+            <Skeleton width="88%" height={13} />
+          </div>
         )}
 
         {article && (
@@ -107,9 +110,9 @@ export default function BlogPostPage({ id }: { id: string }) {
           </article>
         )}
 
-        <button type="button" className="site-page-cta" onClick={() => navigate('/blog')}>
+        <Button variant="primary" className="site-page-cta" onClick={() => navigate('/blog')}>
           All posts
-        </button>
+        </Button>
 
         <footer className="site-page-foot">
           <button type="button" onClick={() => navigate('/home')}>

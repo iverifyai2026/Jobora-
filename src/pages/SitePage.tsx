@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
+import { Globe } from 'lucide-react'
 import ArticleBody from '../components/ArticleBody'
+import { Button, Skeleton } from '../components/ui'
 import { articleDate, articlePath, listArticles } from '../lib/articles'
 import type { Article, ArticleSection } from '../lib/articles'
 import { useRouter } from '../lib/router'
@@ -42,10 +44,7 @@ export default function SitePage({ slug }: { slug: Slug }) {
       <div className="site-page-inner">
         <a className="brand site-page-brand" href="/home" aria-label="Jobora home">
           <span className="brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6">
-              <circle cx="12" cy="12" r="9" />
-              <path d="M3 12h18M12 3c2.6 2.6 2.6 15.4 0 18M12 3c-2.6 2.6-2.6 15.4 0 18" />
-            </svg>
+            <Globe size={18} strokeWidth={1.7} />
           </span>
           <span className="brand-name">jobora</span>
         </a>
@@ -64,9 +63,16 @@ export default function SitePage({ slug }: { slug: Slug }) {
         </ul>
 
         {section && articlesState === 'loading' && articles.length === 0 && (
-          <p className="site-page-note" role="status">
-            Loading articles…
-          </p>
+          <div className="site-articles" role="status">
+            <span className="sr-only">Loading articles…</span>
+            {[0, 1].map((index) => (
+              <div className="site-article" key={index} aria-hidden="true">
+                <Skeleton width={120} height={10} />
+                <Skeleton width="62%" height={18} />
+                <Skeleton width="90%" height={12} />
+              </div>
+            ))}
+          </div>
         )}
 
         {section && articlesState === 'error' && (
@@ -113,9 +119,9 @@ export default function SitePage({ slug }: { slug: Slug }) {
           </section>
         )}
 
-        <button type="button" className="site-page-cta" onClick={() => navigate('/home')}>
+        <Button variant="primary" className="site-page-cta" onClick={() => navigate('/home')}>
           Back to the map
-        </button>
+        </Button>
 
         <footer className="site-page-foot">
           <button type="button" onClick={() => navigate('/privacy')}>

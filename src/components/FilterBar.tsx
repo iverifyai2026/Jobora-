@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { ChevronDown } from 'lucide-react'
 import type { Filters } from '../lib/filters'
 import { formatNumber, isFiltering } from '../lib/filters'
+import { Chip } from './ui'
 
 type Props = {
   filters: Filters
@@ -47,8 +49,8 @@ export function Dropdown({ label, value, options, onChange }: DropdownProps) {
   function openMenu() {
     const rect = btnRef.current?.getBoundingClientRect()
     if (!rect) return
-    const gap = 6
-    const edge = 10
+    const gap = 8
+    const edge = 8
     const width = Math.max(200, rect.width)
     const left = Math.min(Math.max(edge, rect.left), Math.max(edge, window.innerWidth - width - edge))
     const below = window.innerHeight - rect.bottom - gap - edge
@@ -101,19 +103,17 @@ export function Dropdown({ label, value, options, onChange }: DropdownProps) {
   }, [open, value])
 
   return (
-    <div className={`dropdown ${value ? 'is-active' : ''}`} ref={ref}>
+    <div className={`dropdown${value ? ' is-active' : ''}`} ref={ref}>
       <button
         type="button"
         ref={btnRef}
-        className="chip"
+        className={`ui-chip ui-chip--interactive dropdown-chip${value ? ' is-active' : ''}`}
         aria-expanded={open}
         aria-haspopup="listbox"
         onClick={() => (open ? setOpen(false) : openMenu())}
       >
-        <span className="chip-label">{value || label}</span>
-        <svg className="chevron" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2">
-          <path d="m6 9 6 6 6-6" />
-        </svg>
+        <span className="ui-chip-label">{value || label}</span>
+        <ChevronDown size={14} aria-hidden="true" className="chevron" />
       </button>
       {open &&
         place &&
@@ -181,15 +181,14 @@ export default function FilterBar({
   return (
     <div className="filterbar">
       <div className="chips">
-        <button
-          type="button"
-          className={`chip toggle ${filters.hiringNow ? 'is-on' : ''}`}
-          aria-pressed={filters.hiringNow}
+        <Chip
           onClick={() => onChange({ hiringNow: !filters.hiringNow })}
+          active={filters.hiringNow}
+          pressed={filters.hiringNow}
+          icon={<span className="dot" />}
         >
-          <span className="dot" />
           Hiring now
-        </button>
+        </Chip>
 
         <Dropdown label="Role" value={filters.role} options={roleOptions} onChange={(value) => onChange({ role: value })} />
         <Dropdown

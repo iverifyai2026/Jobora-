@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { Globe } from 'lucide-react'
+import { ApplyAction, Button, JobCard, JobListSkeleton } from '../components/ui'
 import type { Job } from '../data/jobs'
 import { useAuth } from '../lib/auth'
 import {
@@ -72,10 +74,7 @@ export default function CityJobsPage({ city }: { city: CityPage }) {
       <div className="site-page-inner">
         <a className="brand site-page-brand" href="/home" aria-label="Jobora home">
           <span className="brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6">
-              <circle cx="12" cy="12" r="9" />
-              <path d="M3 12h18M12 3c2.6 2.6 2.6 15.4 0 18M12 3c-2.6 2.6-2.6 15.4 0 18" />
-            </svg>
+            <Globe size={18} strokeWidth={1.7} />
           </span>
           <span className="brand-name">jobora</span>
         </a>
@@ -85,9 +84,10 @@ export default function CityJobsPage({ city }: { city: CityPage }) {
         <p className="site-page-intro">{intro}</p>
 
         {state === 'loading' && (
-          <p className="site-page-note" role="status">
-            Loading the roles in {city.name}…
-          </p>
+          <div role="status">
+            <span className="sr-only">Loading the roles in {city.name}…</span>
+            <JobListSkeleton count={3} />
+          </div>
         )}
 
         {state === 'error' && (
@@ -101,43 +101,25 @@ export default function CityJobsPage({ city }: { city: CityPage }) {
         )}
 
         {jobs.length > 0 && (
-          <section className="city-jobs" aria-label={`Open roles in ${city.name}`}>
+          <section className="city-page-jobs" aria-label={`Open roles in ${city.name}`}>
             {jobs.map((job) => (
-              <article className="job-row" key={job.id}>
-                <div className="job-row-main">
-                  <h2 className="job-row-title">{job.title}</h2>
-                  <p className="job-row-company">{job.company}</p>
-                  <div className="job-row-tags">
-                    {job.employmentType && <span className="tag accent">{job.employmentType}</span>}
-                    {job.workArrangement && <span className="tag">{job.workArrangement}</span>}
-                    {job.seniority && <span className="tag">{job.seniority}</span>}
-                  </div>
-                  <dl className="job-row-facts">
-                    <div>
-                      <dt>Posted</dt>
-                      <dd>{relativePosted(job.postedDaysAgo)}</dd>
-                    </div>
-                  </dl>
-                </div>
-                <div className="job-row-action">
-                  {unlocked ? (
-                    <a className="job-row-apply" href={job.url} target="_blank" rel="noreferrer">
-                      Apply now
-                    </a>
-                  ) : (
-                    <button type="button" className="job-row-lock" onClick={() => navigate('/signup')}>
-                      Unlock to apply
-                    </button>
-                  )}
-                </div>
-              </article>
+              <JobCard
+                key={job.id}
+                headingLevel={2}
+                location={false}
+                job={job}
+                facts={[{ label: 'Posted', value: relativePosted(job.postedDaysAgo) }]}
+                action={
+                  <ApplyAction job={job} unlocked={unlocked} onRequireAuth={() => navigate('/signup')} />
+                }
+              />
             ))}
           </section>
         )}
 
-        <button type="button" className="site-page-cta" onClick={() => navigate('/home')}>
+        <Button variant="primary" className="site-page-cta" onClick={() => navigate('/home')}>
           See {city.name} on the map
-        </button>
+        </Button>
 
         <nav className="site-page-cities" aria-label="Jobs in other cities">
           <h2>Jobs in other cities</h2>

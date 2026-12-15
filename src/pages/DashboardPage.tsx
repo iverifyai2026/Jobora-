@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
+import { ArrowUpRight, Globe } from 'lucide-react'
 import AccountMenu from '../components/AccountMenu'
+import { Button, Input, JobCard, JobListSkeleton, Select, Textarea, useToast } from '../components/ui'
 import { CITIES } from '../data/cities'
 import type { Job } from '../data/jobs'
 import { EMPLOYMENT_TYPE_OPTIONS, ROLE_OPTIONS, WORK_TYPE_OPTIONS } from '../data/jobs'
@@ -16,7 +18,7 @@ import {
   YEARS_OPTIONS,
 } from '../lib/career'
 import type { CareerProfile } from '../lib/career'
-import { EMPTY_FILTERS, formatNumber, relativePosted } from '../lib/filters'
+import { EMPTY_FILTERS, formatNumber } from '../lib/filters'
 import type { Filters } from '../lib/filters'
 import { jobRepository } from '../lib/jobsRepository'
 import { isEnglishListing } from '../lib/language'
@@ -34,13 +36,13 @@ const MATCH_COUNT = 6
 export default function DashboardPage() {
   const { user } = useAuth()
   const { navigate } = useRouter()
+  const { toast } = useToast()
   const name = displayName(user)
   const firstName = name.split(' ')[0]
 
   const [profile, setProfile] = useState<CareerProfile>(emptyCareer)
   const loadedFor = useRef<string | null>(null)
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
-  const [saveError, setSaveError] = useState<string | null>(null)
 
   const [matches, setMatches] = useState<Job[]>([])
   const [matchTotal, setMatchTotal] = useState(0)
@@ -48,7 +50,6 @@ export default function DashboardPage() {
   const [matchState, setMatchState] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle')
 
   const [feedback, setFeedback] = useState('')
-  const [feedbackNote, setFeedbackNote] = useState<string | null>(null)
 
   const pending = useMemo(() => readPendingJob(), [])
 
@@ -133,15 +134,15 @@ export default function DashboardPage() {
     event.preventDefault()
     if (saveState === 'saving') return
     setSaveState('saving')
-    setSaveError(null)
     const result = await saveCareer(profile, user)
     if (!result.ok) {
-      setSaveError(result.message)
+      toast(result.message, 'error')
       setSaveState('error')
       return
     }
     setProfile(result.profile)
     setSaveState('saved')
+    toast('Saved to your account.', 'success')
   }
 
   const progress = careerProgress(profile)
@@ -155,11 +156,11 @@ export default function DashboardPage() {
   function onSendFeedback(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (feedback.trim().length < 5) {
-      setFeedbackNote('Write your message first, then open the email.')
+      toast('Write your message first, then open the email.', 'error')
       return
     }
     window.location.href = feedbackHref
-    setFeedbackNote(`Your email app should open with ${FEEDBACK_EMAIL} filled in. If it does not, write to that address yourself.`)
+    toast(`Your email app should open with ${FEEDBACK_EMAIL} filled in. If it does not, write to that address yourself.`, 'info')
   }
 
   return (
@@ -167,17 +168,14 @@ export default function DashboardPage() {
       <header className="dash-top">
         <a className="brand" href="/" aria-label="Jobora home">
           <span className="brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6">
-              <circle cx="12" cy="12" r="9" />
-              <path d="M3 12h18M12 3c2.6 2.6 2.6 15.4 0 18M12 3c-2.6 2.6-2.6 15.4 0 18" />
-            </svg>
+            <Globe size={18} strokeWidth={1.7} />
           </span>
           <span className="brand-name">jobora</span>
         </a>
         <div className="dash-top-right">
-          <button type="button" className="dash-map-btn" onClick={() => navigate(mapPath)}>
+          <Button variant="secondary" size="sm" onClick={() => navigate(mapPath)}>
             Open the map
-          </button>
+          </Button>
           <AccountMenu />
         </div>
       </header>
@@ -193,7 +191,7 @@ export default function DashboardPage() {
         </section>
 
         {pending && (
-          <article className="onboard-job dash-pending">
+          <article className="onboard-job dash-pending ui-card">
             <p className="onboard-eyebrow">Ready to unlock</p>
             <h2 className="onboard-title">{pending.job.title}</h2>
             <p className="onboard-meta">
@@ -201,22 +199,21 @@ export default function DashboardPage() {
               {pending.job.city ? ` · ${[pending.job.city, pending.job.country].filter(Boolean).join(', ')}` : ''}
             </p>
             {pending.job.salary && <p className="onboard-salary">{pending.job.salary}</p>}
-            <a
-              className="auth-submit onboard-cta"
+            <Button
+              variant="primary"
               href={pending.job.url}
               target="_blank"
               rel="noreferrer"
+              className="onboard-cta"
+              iconAfter={<ArrowUpRight size={15} aria-hidden="true" />}
               onClick={() => clearPendingJob()}
             >
               View full job and apply
-              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                <path d="M7 17 17 7M9 7h8v8" />
-              </svg>
-            </a>
+            </Button>
           </article>
         )}
 
-        <section className="dash-card">
+        <section className="dash-card ui-card">
           <header className="dash-card-head">
             <div>
               <h2 className="dash-card-title">CV summary</h2>
@@ -230,123 +227,109 @@ export default function DashboardPage() {
 
           <form className="dash-form" onSubmit={onSave}>
             <div className="dash-grid">
-              <div className="dash-field">
-                <label htmlFor="career-role">Target role</label>
-                <select
-                  id="career-role"
-                  value={profile.role}
-                  onChange={(event) => patch({ role: event.target.value as CareerProfile['role'] })}
-                >
-                  <option value="">Choose a role</option>
-                  {ROLE_OPTIONS.map((role) => (
-                    <option key={role} value={role}>
-                      {role}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <Select
+                id="career-role"
+                label="Target role"
+                value={profile.role}
+                onChange={(event) => patch({ role: event.target.value as CareerProfile['role'] })}
+              >
+                <option value="">Choose a role</option>
+                {ROLE_OPTIONS.map((role) => (
+                  <option key={role} value={role}>
+                    {role}
+                  </option>
+                ))}
+              </Select>
 
-              <div className="dash-field">
-                <label htmlFor="career-years">Years of experience</label>
-                <select id="career-years" value={profile.years} onChange={(event) => patch({ years: event.target.value })}>
-                  <option value="">Choose</option>
-                  {YEARS_OPTIONS.map((years) => (
-                    <option key={years} value={years}>
-                      {years} years
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <Select
+                id="career-years"
+                label="Years of experience"
+                value={profile.years}
+                onChange={(event) => patch({ years: event.target.value })}
+              >
+                <option value="">Choose</option>
+                {YEARS_OPTIONS.map((years) => (
+                  <option key={years} value={years}>
+                    {years} years
+                  </option>
+                ))}
+              </Select>
 
-              <div className="dash-field dash-field-wide">
-                <label htmlFor="career-headline">Headline</label>
-                <input
-                  id="career-headline"
-                  type="text"
-                  placeholder="Frontend engineer with 5 years in fintech"
-                  maxLength={120}
-                  value={profile.headline}
-                  onChange={(event) => patch({ headline: event.target.value })}
-                />
-              </div>
+              <Input
+                id="career-headline"
+                label="Headline"
+                containerClassName="dash-field-wide"
+                type="text"
+                placeholder="Frontend engineer with 5 years in fintech"
+                maxLength={120}
+                value={profile.headline}
+                onChange={(event) => patch({ headline: event.target.value })}
+              />
 
-              <div className="dash-field dash-field-wide">
-                <label htmlFor="career-skills">Skills</label>
-                <input
-                  id="career-skills"
-                  type="text"
-                  placeholder="React, TypeScript, design systems"
-                  maxLength={240}
-                  value={profile.skills}
-                  onChange={(event) => patch({ skills: event.target.value })}
-                />
-                <p className="dash-hint">Separate each skill with a comma. Skills in a job title move it up.</p>
-              </div>
+              <Input
+                id="career-skills"
+                label="Skills"
+                containerClassName="dash-field-wide"
+                type="text"
+                placeholder="React, TypeScript, design systems"
+                maxLength={240}
+                hint="Separate each skill with a comma. Skills in a job title move it up."
+                value={profile.skills}
+                onChange={(event) => patch({ skills: event.target.value })}
+              />
 
-              <div className="dash-field">
-                <label htmlFor="career-country">Preferred country</label>
-                <select
-                  id="career-country"
-                  value={profile.country}
-                  onChange={(event) => patch({ country: event.target.value })}
-                >
-                  <option value="">Any country</option>
-                  {countries.map((country) => (
-                    <option key={country} value={country}>
-                      {country}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <Select
+                id="career-country"
+                label="Preferred country"
+                value={profile.country}
+                onChange={(event) => patch({ country: event.target.value })}
+              >
+                <option value="">Any country</option>
+                {countries.map((country) => (
+                  <option key={country} value={country}>
+                    {country}
+                  </option>
+                ))}
+              </Select>
 
-              <div className="dash-field">
-                <label htmlFor="career-work-type">Work type</label>
-                <select
-                  id="career-work-type"
-                  value={profile.workType}
-                  onChange={(event) => patch({ workType: event.target.value as CareerProfile['workType'] })}
-                >
-                  <option value="">Any work type</option>
-                  {WORK_TYPE_OPTIONS.map((workType) => (
-                    <option key={workType} value={workType}>
-                      {workType}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <Select
+                id="career-work-type"
+                label="Work type"
+                value={profile.workType}
+                onChange={(event) => patch({ workType: event.target.value as CareerProfile['workType'] })}
+              >
+                <option value="">Any work type</option>
+                {WORK_TYPE_OPTIONS.map((workType) => (
+                  <option key={workType} value={workType}>
+                    {workType}
+                  </option>
+                ))}
+              </Select>
 
-              <div className="dash-field">
-                <label htmlFor="career-employment">Employment</label>
-                <select
-                  id="career-employment"
-                  value={profile.employmentType}
-                  onChange={(event) => patch({ employmentType: event.target.value as CareerProfile['employmentType'] })}
-                >
-                  <option value="">Any employment</option>
-                  {EMPLOYMENT_TYPE_OPTIONS.map((employment) => (
-                    <option key={employment} value={employment}>
-                      {employment}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <Select
+                id="career-employment"
+                label="Employment"
+                value={profile.employmentType}
+                onChange={(event) => patch({ employmentType: event.target.value as CareerProfile['employmentType'] })}
+              >
+                <option value="">Any employment</option>
+                {EMPLOYMENT_TYPE_OPTIONS.map((employment) => (
+                  <option key={employment} value={employment}>
+                    {employment}
+                  </option>
+                ))}
+              </Select>
             </div>
 
             <div className="dash-form-foot">
-              <button type="submit" className="dash-primary" disabled={saveState === 'saving'}>
+              <Button variant="primary" type="submit" disabled={saveState === 'saving'}>
                 {saveState === 'saving' ? 'Saving…' : 'Save summary'}
-              </button>
-              {saveState === 'saved' && <span className="dash-saved" role="status">Saved to your account.</span>}
-              {saveState === 'error' && (
-                <span className="dash-save-error" role="alert">
-                  {saveError ?? 'Could not save. Try again.'}
-                </span>
-              )}
+              </Button>
             </div>
           </form>
         </section>
 
-        <section className="dash-card">
+        <section className="dash-card ui-card">
           <header className="dash-card-head">
             <div>
               <h2 className="dash-card-title">Evergreen matches</h2>
@@ -363,46 +346,46 @@ export default function DashboardPage() {
           ) : matchState === 'error' ? (
             <p className="dash-empty">Could not load matches now. Save your summary and try again.</p>
           ) : matchState === 'loading' && matches.length === 0 ? (
-            <p className="dash-empty">Finding roles for you…</p>
+            <div role="status">
+              <span className="sr-only">Finding roles for you…</span>
+              <JobListSkeleton count={3} />
+            </div>
           ) : matches.length === 0 ? (
             <p className="dash-empty">No roles match these filters. Widen the country or work type.</p>
           ) : (
             <>
               <ul className="dash-matches">
                 {matches.map((job) => (
-                  <li key={job.id} className="dash-match">
-                    <div className="dash-match-main">
-                      <p className="dash-match-title">{job.title}</p>
-                      <p className="dash-match-meta">
-                        {job.company}
-                        {job.city ? ` · ${[job.city, job.country].filter(Boolean).join(', ')}` : ''}
-                      </p>
-                      <div className="dash-tags">
-                        {job.hiringNow && <span className="dash-tag dash-tag-green">Hiring now</span>}
-                        {job.salary && <span className="dash-tag">{job.salary}</span>}
-                        {job.workArrangement && <span className="dash-tag">{job.workArrangement}</span>}
-                        <span className="dash-tag">{relativePosted(job.postedDaysAgo)}</span>
-                      </div>
-                    </div>
-                    {job.url && (
-                      <a className="dash-match-link" href={job.url} target="_blank" rel="noreferrer">
-                        View role
-                        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                          <path d="M7 17 17 7M9 7h8v8" />
-                        </svg>
-                      </a>
-                    )}
+                  <li key={job.id}>
+                    <JobCard
+                      compact
+                      job={job}
+                      action={
+                        job.url ? (
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            href={job.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            iconAfter={<ArrowUpRight size={14} aria-hidden="true" />}
+                          >
+                            View role
+                          </Button>
+                        ) : undefined
+                      }
+                    />
                   </li>
                 ))}
               </ul>
-              <button type="button" className="dash-ghost" onClick={() => navigate(mapPath)}>
+              <Button variant="ghost" className="dash-ghost" onClick={() => navigate(mapPath)}>
                 See {formatNumber(matchTotal)} matching {matchTotal === 1 ? 'role' : 'roles'} on the map
-              </button>
+              </Button>
             </>
           )}
         </section>
 
-        <section className="dash-card">
+        <section className="dash-card ui-card">
           <header className="dash-card-head">
             <div>
               <h2 className="dash-card-title">Your map</h2>
@@ -422,13 +405,13 @@ export default function DashboardPage() {
               <strong>{formatNumber(matchCities)}</strong>
               <span>cities hiring</span>
             </div>
-            <button type="button" className="dash-primary" onClick={() => navigate(mapPath)}>
+            <Button variant="primary" className="dash-map-open" onClick={() => navigate(mapPath)}>
               Open the filtered map
-            </button>
+            </Button>
           </div>
         </section>
 
-        <section className="dash-card">
+        <section className="dash-card ui-card">
           <header className="dash-card-head">
             <div>
               <h2 className="dash-card-title">Feedback</h2>
@@ -440,33 +423,23 @@ export default function DashboardPage() {
           </header>
 
           <form className="dash-form" onSubmit={onSendFeedback}>
-            <div className="dash-field">
-              <label htmlFor="feedback-message">Your message</label>
-              <textarea
-                id="feedback-message"
-                rows={5}
-                maxLength={2000}
-                placeholder="What should we change on Jobora?"
-                value={feedback}
-                onChange={(event) => {
-                  setFeedback(event.target.value)
-                  setFeedbackNote(null)
-                }}
-              />
-            </div>
+            <Textarea
+              id="feedback-message"
+              label="Your message"
+              rows={5}
+              maxLength={2000}
+              placeholder="What should we change on Jobora?"
+              value={feedback}
+              onChange={(event) => setFeedback(event.target.value)}
+            />
             <div className="dash-form-foot">
-              <button type="submit" className="dash-primary">
+              <Button variant="primary" type="submit">
                 Open email and send
-              </button>
+              </Button>
               <a className="dash-quiet-link" href={feedbackHref}>
                 Or open a blank email
               </a>
             </div>
-            {feedbackNote && (
-              <p className="dash-hint" role="status">
-                {feedbackNote}
-              </p>
-            )}
           </form>
         </section>
       </main>
