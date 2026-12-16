@@ -160,7 +160,11 @@ export default {
     }
 
     // Built files keep their own long-lived cache: send them straight on.
-    if (url.pathname.startsWith('/assets/') || url.pathname === '/og.png') {
+    if (
+      url.pathname.startsWith('/assets/') ||
+      url.pathname === '/og.png' ||
+      url.pathname === '/logo.svg'
+    ) {
       return env.ASSETS.fetch(request)
     }
 
