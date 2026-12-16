@@ -1,15 +1,7 @@
 import type { ReactNode } from 'react'
-import { ArrowLeft, Globe } from 'lucide-react'
+import { ArrowLeft } from 'lucide-react'
 import { useRouter } from '../lib/router'
-import { Button } from './ui'
-
-function BrandMark() {
-  return (
-    <span className="brand-mark auth-brand-mark" aria-hidden="true">
-      <Globe size={18} strokeWidth={1.7} />
-    </span>
-  )
-}
+import { BrandMark, Button } from './ui'
 
 /**
  * Shared frame for every auth screen: the Jobora brand panel on the left and
@@ -23,7 +15,9 @@ export default function AuthShell({ children }: { children: ReactNode }) {
     <div className="auth">
       <aside className="auth-brand">
         <div className="auth-brand-top">
-          <BrandMark />
+          <span className="brand-mark auth-brand-mark" aria-hidden="true">
+            <BrandMark />
+          </span>
           <span className="auth-wordmark">jobora</span>
         </div>
 
@@ -51,7 +45,9 @@ export default function AuthShell({ children }: { children: ReactNode }) {
       <main className="auth-main">
         <div className="auth-column">
           <div className="auth-mini-brand">
-            <BrandMark />
+            <span className="brand-mark auth-brand-mark" aria-hidden="true">
+              <BrandMark />
+            </span>
             <span className="auth-wordmark">jobora</span>
           </div>
 

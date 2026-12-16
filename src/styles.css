@@ -189,9 +189,17 @@ button {
   border-radius: var(--radius-sm);
   display: grid;
   place-items: center;
-  background: linear-gradient(140deg, var(--accent-hover), var(--accent-strong));
-  color: var(--accent-ink);
+  flex: none;
+  overflow: hidden;
+  background: transparent;
+  color: inherit;
   box-shadow: none;
+}
+
+.brand-mark-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
 .brand-name {
@@ -1751,8 +1759,8 @@ button {
 }
 
 .auth-brand-mark {
-  background: var(--a-accent);
-  color: var(--a-accent-ink);
+  background: transparent;
+  color: inherit;
   box-shadow: none;
 }
 
@@ -5715,11 +5723,6 @@ button {
 .topbar .brand-mark {
   width: var(--space-4);
   height: var(--space-4);
-}
-
-.topbar .brand-mark svg {
-  width: 16px;
-  height: 16px;
 }
 
 .topbar .brand-name {

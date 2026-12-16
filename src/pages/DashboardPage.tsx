@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { ArrowUpRight, Globe } from 'lucide-react'
+import { ArrowUpRight } from 'lucide-react'
 import AccountMenu from '../components/AccountMenu'
-import { Button, Input, JobCard, JobListSkeleton, Select, Textarea, useToast } from '../components/ui'
+import { BrandMark, Button, Input, JobCard, JobListSkeleton, Select, Textarea, useToast } from '../components/ui'
 import { CITIES } from '../data/cities'
 import type { Job } from '../data/jobs'
 import { EMPLOYMENT_TYPE_OPTIONS, ROLE_OPTIONS, WORK_TYPE_OPTIONS } from '../data/jobs'
@@ -168,7 +168,7 @@ export default function DashboardPage() {
       <header className="dash-top">
         <a className="brand" href="/" aria-label="Jobora home">
           <span className="brand-mark" aria-hidden="true">
-            <Globe size={18} strokeWidth={1.7} />
+            <BrandMark />
           </span>
           <span className="brand-name">jobora</span>
         </a>

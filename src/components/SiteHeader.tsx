@@ -1,6 +1,5 @@
-import { Globe } from 'lucide-react'
 import { useRouter } from '../lib/router'
-import { Button } from './ui'
+import { BrandMark, Button } from './ui'
 
 const LINKS = [
   { path: '/home', label: 'Job map' },
@@ -18,7 +17,7 @@ export default function SiteHeader() {
       <div className="site-topbar-inner">
         <a className="brand" href="/home" aria-label="Jobora home">
           <span className="brand-mark" aria-hidden="true">
-            <Globe size={18} strokeWidth={1.7} />
+            <BrandMark />
           </span>
           <span className="brand-name">jobora</span>
         </a>

@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { Globe, Search, X } from 'lucide-react'
+import { Search, X } from 'lucide-react'
 import type { City } from '../data/cities'
 import { formatNumber } from '../lib/filters'
 import AccountMenu from './AccountMenu'
 import SiteMenu from './SiteMenu'
-import { Chip, Input } from './ui'
+import { BrandMark, Chip, Input } from './ui'
 
 type Props = {
   query: string
@@ -40,7 +40,7 @@ export default function TopBar({
     <header className="topbar">
       <a className="brand" href="/" aria-label="Jobora home">
         <span className="brand-mark" aria-hidden="true">
-          <Globe size={18} strokeWidth={1.7} />
+          <BrandMark />
         </span>
         <span className="brand-name">jobora</span>
       </a>
