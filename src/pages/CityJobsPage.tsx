@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
-import { Globe, SearchX, TriangleAlert } from 'lucide-react'
+import { SearchX, TriangleAlert } from 'lucide-react'
 import {
   ApplyAction,
+  BrandMark,
   Button,
   EmptyState,
   JobCard,
@@ -82,7 +83,7 @@ export default function CityJobsPage({ city }: { city: CityPage }) {
       <div className="site-page-inner">
         <a className="brand site-page-brand" href="/home" aria-label="Jobora home">
           <span className="brand-mark" aria-hidden="true">
-            <Globe size={18} strokeWidth={1.7} />
+            <BrandMark />
           </span>
           <span className="brand-name">jobora</span>
         </a>

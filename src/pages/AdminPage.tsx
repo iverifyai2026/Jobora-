@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Globe } from 'lucide-react'
 import AccountMenu from '../components/AccountMenu'
-import { Button, Input, Textarea, useToast } from '../components/ui'
+import { BrandMark, Button, Input, Textarea, useToast } from '../components/ui'
 import { ARTICLE_SECTIONS, deleteArticle, isAdmin, listArticles, saveArticle } from '../lib/articles'
 import type { Article, ArticleSection } from '../lib/articles'
 import { useAuth } from '../lib/auth'
@@ -202,7 +201,7 @@ export default function AdminPage() {
         <header className="dash-top">
           <a className="brand" href="/" aria-label="Jobora home">
             <span className="brand-mark" aria-hidden="true">
-              <Globe size={18} strokeWidth={1.7} />
+              <BrandMark />
             </span>
             <span className="brand-name">jobora</span>
           </a>
@@ -233,7 +232,7 @@ export default function AdminPage() {
       <header className="dash-top">
         <a className="brand" href="/" aria-label="Jobora home">
           <span className="brand-mark" aria-hidden="true">
-            <Globe size={18} strokeWidth={1.7} />
+            <BrandMark />
           </span>
           <span className="brand-name">jobora</span>
         </a>
