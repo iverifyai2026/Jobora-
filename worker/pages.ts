@@ -10,6 +10,13 @@
  * The page text sits inside #root. React clears it when the app mounts, so a
  * visitor with JavaScript sees the app and a crawler sees the words.
  */
+import {
+  CATEGORY_LINKS,
+  CITY_LINKS,
+  COUNTRY_LINKS,
+  WORK_TYPE_LINKS,
+} from '../src/lib/browseLinks'
+import type { BrowseLink } from '../src/lib/browseLinks'
 import { CITY_PAGES } from '../src/lib/cityPages'
 import {
   PATH_ALIASES,
@@ -90,6 +97,26 @@ function structuredData(page: SitePageContent): unknown {
   }
 }
 
+/** Browse links as plain HTML, so a crawler that reads only HTML can follow them. */
+function browseLinksHtml(page: SitePageContent): string {
+  if (page.key !== 'jobs') return ''
+  const group = (heading: string, links: BrowseLink[]) =>
+    `<h3 style="margin:22px 0 10px;font-size:15px;color:#f7f9f4">${escapeHtml(heading)}</h3><nav aria-label="${escapeHtml(heading)}" style="display:flex;flex-wrap:wrap;gap:8px">${links
+      .map(
+        (link) =>
+          `<a href="${escapeHtml(link.href)}" style="color:#c8cec3;text-decoration:none;border:1px solid #1f2a24;border-radius:999px;padding:6px 12px;font-size:14px">${escapeHtml(link.label)}</a>`,
+      )
+      .join('')}</nav>`
+
+  return `<section aria-label="Browse jobs" style="margin:0 0 30px">
+    <h2 style="margin:0 0 10px;font-size:19px;color:#f7f9f4">Browse jobs</h2>
+    ${group('By category', CATEGORY_LINKS)}
+    ${group('By work type', WORK_TYPE_LINKS)}
+    ${group('By country', COUNTRY_LINKS)}
+    ${group('By city', CITY_LINKS)}
+  </section>`
+}
+
 /** The plain page a crawler reads: brand, menu, heading, text and links. */
 function fallbackBody(page: SitePageContent): string {
   const nav = SITE_PAGES.filter((entry) => entry.index)
@@ -113,6 +140,7 @@ function fallbackBody(page: SitePageContent): string {
     <h1 style="margin:0 0 14px;font-size:32px;line-height:1.15;letter-spacing:-0.02em">${escapeHtml(page.title)}</h1>
     <p style="margin:0 0 28px;font-size:16px;line-height:1.6;color:#c8cec3">${escapeHtml(page.intro)}</p>
     <ul style="list-style:none;padding:0;margin:0 0 30px;display:grid;gap:16px">${points}</ul>
+    ${browseLinksHtml(page)}
     <p style="margin:0"><a href="/home" style="display:inline-block;background:#c6ff3f;color:#050505;font-weight:600;text-decoration:none;padding:12px 20px;border-radius:999px">Open the job map</a></p>
   </div>
 </div>`

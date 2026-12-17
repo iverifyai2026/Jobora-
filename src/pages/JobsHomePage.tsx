@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowUpRight, Globe, Lock, SearchX, SlidersHorizontal, TriangleAlert } from 'lucide-react'
 import AuthPrompt from '../components/AuthPrompt'
+import JobsBrowseCard from '../components/JobsBrowseCard'
 import ListFilterCard from '../components/ListFilterCard'
 import TopBar from '../components/TopBar'
 import {
@@ -16,7 +17,7 @@ import {
 import { CITIES } from '../data/cities'
 import { WELL_KNOWN_EMPLOYERS, type Job } from '../data/jobs'
 import { useAuth } from '../lib/auth'
-import { EMPTY_FILTERS, formatNumber, matchesJob } from '../lib/filters'
+import { EMPTY_FILTERS, filtersFromSearch, formatNumber, isFiltering, matchesJob } from '../lib/filters'
 import type { Filters } from '../lib/filters'
 import { fetchFeaturedJobs, jobRepository } from '../lib/jobsRepository'
 import { isEnglishListing } from '../lib/language'
@@ -57,12 +58,17 @@ function roleKey(job: Job): string {
  */
 export default function JobsHomePage() {
   const { session } = useAuth()
-  const { navigate } = useRouter()
-  const [query, setQuery] = useState('')
-  const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS)
+  const { navigate, search } = useRouter()
+  // A browse link carries its filter in the address, so the filtered list can
+  // be shared, opened in a new tab and read by a search engine.
+  const [query, setQuery] = useState(() => filtersFromSearch(search).q)
+  const [filters, setFilters] = useState<Filters>(() => ({ ...filtersFromSearch(search), q: '' }))
   const [filterOpen, setFilterOpen] = useState(false)
   const dockRef = useRef<HTMLDivElement>(null)
   const [jobs, setJobs] = useState<Job[]>([])
+  // The unfiltered board feeds the counts in the browse card, so they hold
+  // still while a filter is on.
+  const [browseJobs, setBrowseJobs] = useState<Job[]>([])
   const [total, setTotal] = useState(0)
   const [source, setSource] = useState<'database' | 'demo'>('database')
   const [loading, setLoading] = useState(true)
@@ -75,6 +81,18 @@ export default function JobsHomePage() {
   const [cta, setCta] = useState<HomepageCta>(DEFAULT_CTA)
   const [hero, setHero] = useState<HomepageHero>(DEFAULT_HERO)
   const [footerLinks, setFooterLinks] = useState<FooterLink[]>(DEFAULT_FOOTER_LINKS)
+
+  // A browse link changes the address, not the component. Read the address
+  // again when it changes and apply its filter to the list.
+  const lastSearchRef = useRef(search.toString())
+  useEffect(() => {
+    const key = search.toString()
+    if (key === lastSearchRef.current) return
+    lastSearchRef.current = key
+    const next = filtersFromSearch(search)
+    setQuery(next.q)
+    setFilters({ ...next, q: '' })
+  }, [search])
 
   // Three answers, one view: the employer boards of well-known companies, the
   // remote roles, then the newest roles to fill the rest of the list. A role
@@ -108,7 +126,9 @@ export default function JobsHomePage() {
           merged.push(job)
         }
 
-        setJobs(merged.filter(isEnglishListing).sort(rank))
+        const english = merged.filter(isEnglishListing).sort(rank)
+        setJobs(english)
+        if (!isFiltering(base)) setBrowseJobs(english)
         setShown(10)
         setTotal(all.total + featuredJobs.length)
         setSource(all.source)
@@ -351,6 +371,10 @@ export default function JobsHomePage() {
               </StaggerItem>
             ))}
           </StaggerGroup>
+
+          {!error && (
+            <JobsBrowseCard jobs={browseJobs.length > 0 ? browseJobs : jobs} />
+          )}
 
           {jobs.length > shown && (
             <>

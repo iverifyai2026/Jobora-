@@ -3903,6 +3903,99 @@ button {
   gap: var(--space-1);
 }
 
+/* The browse card: links to every category, work type, country and city. */
+.jobs-browse {
+  margin: var(--space-2) 0;
+  padding: var(--space-3);
+  border: 1px solid var(--panel-border);
+  border-radius: var(--radius-card);
+  background: var(--panel-bg-2);
+}
+
+.jobs-browse-head {
+  margin-bottom: var(--space-2);
+}
+
+.jobs-browse-title {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+
+.jobs-browse-sub {
+  margin: var(--space-half) 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.jobs-browse-group + .jobs-browse-group {
+  margin-top: var(--space-3);
+}
+
+.jobs-browse-group-title {
+  margin: 0 0 var(--space-1);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.jobs-browse-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.jobs-browse-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 34px;
+  padding: 4px 14px;
+  border: 1px solid var(--panel-border);
+  border-radius: var(--radius-pill);
+  background: var(--panel-bg);
+  color: var(--text-soft);
+  font-size: 12.5px;
+  font-weight: 550;
+  line-height: 1.35;
+  text-decoration: none;
+  transition: border-color 0.16s ease, color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.jobs-browse-link:hover {
+  border-color: var(--accent-border-soft);
+  background: var(--hover);
+  color: var(--accent-text);
+  box-shadow: var(--glow-accent);
+}
+
+.jobs-browse-link:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 2px;
+  border-color: var(--accent-border);
+  box-shadow: var(--glow-accent);
+}
+
+.jobs-browse-count {
+  color: var(--dim);
+  font-size: 11.5px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.jobs-browse-link:hover .jobs-browse-count,
+.jobs-browse-link:focus-visible .jobs-browse-count {
+  color: var(--accent-text-dim);
+}
+
 .jobs-state {
   display: flex;
   align-items: center;
@@ -3947,6 +4040,10 @@ button {
 @media (max-width: 620px) {
   .jobs-stats {
     gap: 18px;
+  }
+
+  .jobs-browse {
+    padding: var(--space-2);
   }
 
   .jobs-list .job-row {
