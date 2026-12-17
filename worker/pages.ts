@@ -18,6 +18,7 @@ import {
 } from '../src/lib/browseLinks'
 import type { BrowseLink } from '../src/lib/browseLinks'
 import { CITY_PAGES } from '../src/lib/cityPages'
+import { FILTER_PAGES } from '../src/lib/filterPages'
 import {
   PATH_ALIASES,
   SITE_EMAIL,
@@ -196,7 +197,15 @@ function headTags(head: DocumentHead): string {
 
 /** Fill the shell from `dist/index.html` with this page's head and text. */
 export function renderDocument(template: string, head: DocumentHead): string {
-  return template
+  // The shell's own head tags describe the home page. Drop the ones this page
+  // replaces, so every page has one canonical link and one set of share tags.
+  const cleaned = template
+    .replace(/\s*<link rel="canonical"[^>]*>/g, '')
+    .replace(/\s*<meta name="robots"[^>]*>/g, '')
+    .replace(/\s*<meta property="og:[^"]*"[^>]*>/g, '')
+    .replace(/\s*<meta name="twitter:[^"]*"[^>]*>/g, '')
+
+  return cleaned
     .replace(/<title>[\s\S]*?<\/title>/, `<title>${escapeHtml(head.metaTitle)}</title>`)
     .replace(
       /<meta\s+name="description"[\s\S]*?>/,
@@ -352,6 +361,15 @@ export async function sitemapXml(env: Env): Promise<string> {
   </url>`,
   ).join('\n')
 
+  const filterUrls = FILTER_PAGES.map(
+    (page) => `  <url>
+    <loc>${SITE_ORIGIN}${page.path}</loc>
+    <lastmod>${SITE_UPDATED}</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>${page.priority.toFixed(1)}</priority>
+  </url>`,
+  ).join('\n')
+
   const posts = await listPublishedBlogPosts(env)
   const postUrls = posts
     .map(
@@ -364,7 +382,7 @@ export async function sitemapXml(env: Env): Promise<string> {
     )
     .join('\n')
 
-  const urls = [pageUrls, cityUrls, postUrls].filter(Boolean).join('\n')
+  const urls = [pageUrls, filterUrls, cityUrls, postUrls].filter(Boolean).join('\n')
 
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">

@@ -61,8 +61,8 @@ function busiestFirst(links: BrowseLink[], counts: Map<string, number>): BrowseL
 
 /**
  * A card below the first ten roles. It groups the open roles by category, work
- * type, country and city, and every chip is a real link: the filter links open
- * the job list with that filter set, and the city links open the city page.
+ * type, country and city, and every chip is a real link: the links open the
+ * page that lists those roles, on its own indexable address.
  */
 export default function JobsBrowseCard({ jobs }: Props) {
   const { navigate } = useRouter()
@@ -99,8 +99,8 @@ export default function JobsBrowseCard({ jobs }: Props) {
           Browse jobs
         </h2>
         <p className="jobs-browse-sub">
-          Open roles by category, work type, country and city. Every link opens the list with that
-          choice made.
+          Open roles by category, work type, country and city. Every link opens a page with those
+          jobs.
         </p>
       </div>
 

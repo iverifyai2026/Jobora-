@@ -5,6 +5,7 @@ import { describeClientFailure, inspectConfig, rpc } from './supabase'
 import { runFreehireCloseSync, runFreehireSync } from './freehire'
 import { handleBlogPost } from './blogPage'
 import { handleCityPage } from './cityPage'
+import { handleFilterPage } from './filterPage'
 import { handlePage, robotsTxt, sitemapXml } from './pages'
 import { loadFeaturedJobs } from './employers'
 import { runSync } from './sync'
@@ -183,9 +184,13 @@ export default {
       })
     }
 
-    // One page per city (/jobs/london) and one page per blog post (/blog/<id>).
-    // They read the job list and the post from the database, so they are built
-    // before the fixed pages.
+    // One page per job category, work type and country
+    // (/jobs/category/engineering), one page per city (/jobs/london) and one
+    // page per blog post (/blog/<id>). They read the job list and the post from
+    // the database, so they are built before the fixed pages.
+    const filterPage = await handleFilterPage(request, env)
+    if (filterPage) return filterPage
+
     const city = await handleCityPage(request, env)
     if (city) return city
 

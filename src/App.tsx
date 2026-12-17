@@ -7,11 +7,13 @@ import AuthPage from './pages/AuthPage'
 import BlogPostPage from './pages/BlogPostPage'
 import CityJobsPage from './pages/CityJobsPage'
 import DashboardPage from './pages/DashboardPage'
+import FilterJobsPage from './pages/FilterJobsPage'
 import JobsHomePage from './pages/JobsHomePage'
 import PasswordResetPage from './pages/PasswordResetPage'
 import SitePage from './pages/SitePage'
 import { useAuth } from './lib/auth'
 import { cityPageForPath } from './lib/cityPages'
+import { filterPageForPath } from './lib/filterPages'
 import { useRouter } from './lib/router'
 import { applyPageMeta } from './lib/seo'
 
@@ -79,9 +81,12 @@ export default function App() {
   if (path === '/privacy') return <SitePage slug="privacy" />
   if (path === '/terms') return <SitePage slug="terms" />
 
-  // One page per blog post, and one page per city. The Worker answers the same
-  // addresses with their own title, description and text in the HTML.
+  // One page per blog post, one page per job category, work type and country,
+  // and one page per city. The Worker answers the same addresses with their own
+  // title, description and text in the HTML.
   if (path.startsWith('/blog/')) return <BlogPostPage id={path.slice('/blog/'.length)} />
+  const filterPage = filterPageForPath(path)
+  if (filterPage) return <FilterJobsPage page={filterPage} />
   const city = cityPageForPath(path)
   if (city) return <CityJobsPage city={city} />
 

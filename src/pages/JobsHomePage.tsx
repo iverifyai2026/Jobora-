@@ -52,6 +52,47 @@ function roleKey(job: Job): string {
   return `${job.company.toLowerCase()}|${job.title.toLowerCase()}`
 }
 
+type Board = {
+  jobs: Job[]
+  total: number
+  source: 'database' | 'demo'
+}
+
+/**
+ * Read the board for one filter set: the employer boards of well-known
+ * companies, the remote roles, then the newest roles to fill the rest of the
+ * list. A role that appears twice is shown once.
+ */
+async function loadBoard(base: Filters, signal: AbortSignal): Promise<Board> {
+  const [remote, all, featured] = await Promise.all([
+    // Remote roles come first, unless the visitor picked another work type.
+    base.workType ? Promise.resolve(null) : jobRepository.list({ ...base, workType: 'Remote' }, signal),
+    jobRepository.list(base, signal),
+    fetchFeaturedJobs(signal),
+  ])
+  const featuredJobs = featured.filter((job) => matchesJob(job, base) && isEnglishListing(job))
+  const featuredKeys = new Set(featuredJobs.map(roleKey))
+  const seen = new Set<string>()
+  const merged: Job[] = []
+
+  for (const job of featuredJobs) {
+    if (seen.has(job.id)) continue
+    seen.add(job.id)
+    merged.push(job)
+  }
+  for (const job of [...(remote?.jobs ?? []), ...all.jobs]) {
+    if (seen.has(job.id) || featuredKeys.has(roleKey(job))) continue
+    seen.add(job.id)
+    merged.push(job)
+  }
+
+  return {
+    jobs: merged.filter(isEnglishListing).sort(rank),
+    total: all.total + featuredJobs.length,
+    source: all.source,
+  }
+}
+
 /**
  * The first page. The job list comes first: remote roles, then roles with a
  * salary, and every card shows its location. The map lives behind its button.
@@ -69,6 +110,7 @@ export default function JobsHomePage() {
   // The unfiltered board feeds the counts in the browse card, so they hold
   // still while a filter is on.
   const [browseJobs, setBrowseJobs] = useState<Job[]>([])
+  const browseJobsRef = useRef<Job[]>([])
   const [total, setTotal] = useState(0)
   const [source, setSource] = useState<'database' | 'demo'>('database')
   const [loading, setLoading] = useState(true)
@@ -103,35 +145,32 @@ export default function JobsHomePage() {
     setLoading(true)
 
     const base = { ...filters, q: query.trim() }
-    Promise.all([
-      jobRepository.list({ ...base, workType: 'Remote' }, controller.signal),
-      jobRepository.list(base, controller.signal),
-      fetchFeaturedJobs(controller.signal),
-    ])
-      .then(([remote, all, featured]) => {
+    const filtered = isFiltering(base)
+
+    // The browse card counts the full board. A filter in the address filters
+    // the list, so read the unfiltered board once for the card and keep those
+    // counts while the filter is on.
+    if (filtered && browseJobsRef.current.length === 0) {
+      loadBoard(EMPTY_FILTERS, controller.signal)
+        .then((board) => {
+          if (cancelled || board.jobs.length === 0) return
+          browseJobsRef.current = board.jobs
+          setBrowseJobs(board.jobs)
+        })
+        .catch(() => {})
+    }
+
+    loadBoard(base, controller.signal)
+      .then((board) => {
         if (cancelled) return
-        const featuredJobs = featured.filter((job) => matchesJob(job, base) && isEnglishListing(job))
-        const featuredKeys = new Set(featuredJobs.map(roleKey))
-        const seen = new Set<string>()
-        const merged: Job[] = []
-
-        for (const job of featuredJobs) {
-          if (seen.has(job.id)) continue
-          seen.add(job.id)
-          merged.push(job)
+        setJobs(board.jobs)
+        if (!filtered) {
+          browseJobsRef.current = board.jobs
+          setBrowseJobs(board.jobs)
         }
-        for (const job of [...remote.jobs, ...all.jobs]) {
-          if (seen.has(job.id) || featuredKeys.has(roleKey(job))) continue
-          seen.add(job.id)
-          merged.push(job)
-        }
-
-        const english = merged.filter(isEnglishListing).sort(rank)
-        setJobs(english)
-        if (!isFiltering(base)) setBrowseJobs(english)
         setShown(10)
-        setTotal(all.total + featuredJobs.length)
-        setSource(all.source)
+        setTotal(board.total)
+        setSource(board.source)
         setError(null)
         setLoading(false)
       })

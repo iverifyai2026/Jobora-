@@ -1,4 +1,9 @@
 import { cityMetaDescription, cityMetaTitle, cityPageForPath } from './cityPages'
+import {
+  filterPageForPath,
+  filterPageMetaDescription,
+  filterPageMetaTitle,
+} from './filterPages'
 import { SITE_NAME, SITE_ORIGIN, normalisePath, pageForPath } from './seoPages'
 
 /** Pages behind an account stay out of the index. */
@@ -66,6 +71,19 @@ export function applyPageMeta(path: string): void {
 
   if (PRIVATE_PATHS.has(clean) || clean.startsWith('/auth/')) {
     applyMeta({ title: SITE_NAME, description: '', canonical: null, robots: 'noindex, nofollow' })
+    return
+  }
+
+  // A category, work type or country page has its own title even before the
+  // job list arrives.
+  const filterPage = filterPageForPath(clean)
+  if (filterPage) {
+    applyMeta({
+      title: filterPageMetaTitle(filterPage, null),
+      description: filterPageMetaDescription(filterPage, null),
+      canonical: `${SITE_ORIGIN}${filterPage.path}`,
+      robots: 'index, follow',
+    })
     return
   }
 
