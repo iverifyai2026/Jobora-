@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ArrowUpRight, CalendarDays, Newspaper, TriangleAlert } from 'lucide-react'
 import ArticleBody from '../components/ArticleBody'
+import SiteFooter from '../components/SiteFooter'
 import SiteHeader from '../components/SiteHeader'
 import { Button, Chip, EmptyState, Skeleton } from '../components/ui'
 import { articleDate, getArticle } from '../lib/articles'
@@ -128,15 +129,7 @@ export default function BlogPostPage({ id }: { id: string }) {
           </Button>
         </div>
 
-        <footer className="site-page-foot">
-          <button type="button" onClick={() => navigate('/home')}>
-            Job map
-          </button>
-          <span aria-hidden="true">·</span>
-          <button type="button" onClick={() => navigate('/lists')}>
-            Job list
-          </button>
-        </footer>
+        <SiteFooter />
       </div>
     </div>
   )

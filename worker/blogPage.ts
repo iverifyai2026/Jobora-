@@ -7,7 +7,7 @@
  */
 import { articleBodyHtml, escapeHtml } from './html'
 import { fetchPublishedArticle, ARTICLE_ID } from './articles'
-import { htmlResponse, notFoundPage, readShell, renderDocument } from './pages'
+import { htmlResponse, notFoundPage, readShell, renderDocument, siteFooterHtml } from './pages'
 import { normalisePath, SITE_ORIGIN } from '../src/lib/seoPages'
 import type { Env } from './supabase'
 
@@ -54,6 +54,7 @@ function bodyHtml(article: {
     ${article.summary ? `<p style="margin:0 0 22px;font-size:17px;line-height:1.6;color:#c8cec3">${escapeHtml(article.summary)}</p>` : ''}
     <div style="font-size:16px;line-height:1.65;color:#c8cec3">${articleBodyHtml(article.body)}</div>
     <p style="margin:30px 0 0"><a href="/home" style="display:inline-block;background:#c6ff3f;color:#050505;font-weight:600;text-decoration:none;padding:12px 20px;border-radius:999px">Open the job map</a></p>
+    ${siteFooterHtml()}
   </div>
 </div>`
 }

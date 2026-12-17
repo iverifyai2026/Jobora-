@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ArrowUpRight, CalendarDays, Check, FileText, TriangleAlert } from 'lucide-react'
 import ArticleBody from '../components/ArticleBody'
+import SiteFooter from '../components/SiteFooter'
 import SiteHeader from '../components/SiteHeader'
 import { Button, Chip, EmptyState, Skeleton, StaggerGroup, StaggerItem } from '../components/ui'
 import { articleDate, articlePath, listArticles } from '../lib/articles'
@@ -147,17 +148,7 @@ export default function SitePage({ slug }: { slug: Slug }) {
           Back to the map
         </Button>
 
-        <footer className="site-page-foot">
-          <button type="button" onClick={() => navigate('/privacy')}>
-            Privacy policy
-          </button>
-          <span aria-hidden="true">·</span>
-          <button type="button" onClick={() => navigate('/terms')}>
-            Terms of service
-          </button>
-          <span aria-hidden="true">·</span>
-          <a href="mailto:jobora2026@gmail.com">jobora2026@gmail.com</a>
-        </footer>
+        <SiteFooter />
       </div>
     </div>
   )

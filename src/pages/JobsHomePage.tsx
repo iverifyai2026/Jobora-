@@ -3,6 +3,7 @@ import { ArrowUpRight, Globe, Lock, SearchX, SlidersHorizontal, TriangleAlert } 
 import AuthPrompt from '../components/AuthPrompt'
 import JobsBrowseCard from '../components/JobsBrowseCard'
 import ListFilterCard from '../components/ListFilterCard'
+import SiteFooter from '../components/SiteFooter'
 import TopBar from '../components/TopBar'
 import {
   ApplyAction,
@@ -426,20 +427,6 @@ export default function JobsHomePage() {
                   {formatNumber(jobs.length - shown)} more below
                 </span>
               </div>
-              <footer className="site-page-foot">
-                {footerLinks.map((link, index) => (
-                  <span key={`${link.label}-${index}`} className="site-page-foot-item">
-                    {index > 0 && <span aria-hidden="true">·</span>}
-                    {link.url.startsWith('/') ? (
-                      <button type="button" onClick={() => navigate(link.url)}>
-                        {link.label}
-                      </button>
-                    ) : (
-                      <a href={link.url}>{link.label}</a>
-                    )}
-                  </span>
-                ))}
-              </footer>
             </>
           )}
 
@@ -449,6 +436,8 @@ export default function JobsHomePage() {
               : 'Demonstration roles — the Jobora database is not connected.'}
           </p>
         </section>
+
+        <SiteFooter links={footerLinks} />
       </main>
 
       {/* The filters stay in reach at the bottom of the list. */}

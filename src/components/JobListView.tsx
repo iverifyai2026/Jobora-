@@ -2,8 +2,8 @@ import type { CSSProperties } from 'react'
 import { ArrowUpRight, FilterX, TriangleAlert } from 'lucide-react'
 import type { Job } from '../data/jobs'
 import { useEffect, useState } from 'react'
-import { useRouter } from '../lib/router'
 import { formatNumber } from '../lib/filters'
+import SiteFooter from './SiteFooter'
 import { ApplyAction, Button, EmptyState, JobCard, JobListSkeleton, StaggerGroup, StaggerItem } from './ui'
 
 type Props = {
@@ -36,7 +36,6 @@ export default function JobListView({
   onRequireAuth,
   style,
 }: Props) {
-  const { navigate } = useRouter()
   const [shown, setShown] = useState(10)
   useEffect(() => {
     setShown(10)
@@ -98,17 +97,7 @@ export default function JobListView({
                     {formatNumber(jobs.length - shown)} more below
                   </span>
                 </div>
-                <footer className="site-page-foot">
-                  <button type="button" onClick={() => navigate('/blog')}>
-                    Blog
-                  </button>
-                  <span aria-hidden="true">·</span>
-                  <button type="button" onClick={() => navigate('/privacy')}>
-                    Privacy policy
-                  </button>
-                  <span aria-hidden="true">·</span>
-                  <a href="mailto:jobora2026@gmail.com">jobora2026@gmail.com</a>
-                </footer>
+                <SiteFooter />
               </>
             )}
           </>

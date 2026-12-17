@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { SearchX, TriangleAlert } from 'lucide-react'
+import SiteFooter from '../components/SiteFooter'
 import {
   ApplyAction,
   BrandMark,
@@ -150,19 +151,7 @@ export default function FilterJobsPage({ page }: { page: FilterPage }) {
           </ul>
         </nav>
 
-        <footer className="site-page-foot">
-          <button type="button" onClick={() => navigate('/')}>
-            All jobs
-          </button>
-          <span aria-hidden="true">·</span>
-          <button type="button" onClick={() => navigate('/lists')}>
-            Job list
-          </button>
-          <span aria-hidden="true">·</span>
-          <button type="button" onClick={() => navigate('/blog')}>
-            Blog
-          </button>
-        </footer>
+        <SiteFooter />
       </div>
     </div>
   )

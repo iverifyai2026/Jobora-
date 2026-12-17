@@ -21,7 +21,7 @@ import type { CityPage } from '../src/lib/cityPages'
 import { normalisePath, SITE_ORIGIN } from '../src/lib/seoPages'
 import { escapeHtml } from './html'
 import { handleJobs } from './jobsApi'
-import { htmlResponse, notFoundPage, readShell, renderDocument } from './pages'
+import { htmlResponse, notFoundPage, readShell, renderDocument, siteFooterHtml } from './pages'
 import type { Env } from './supabase'
 
 /** How many roles a city page shows, and how many it reads from the API. */
@@ -111,6 +111,7 @@ function bodyHtml(city: CityPage, jobs: Job[], intro: string): string {
     <p style="margin:0 0 14px"><a href="/home" style="display:inline-block;background:#c6ff3f;color:#050505;font-weight:600;text-decoration:none;padding:12px 20px;border-radius:999px">Open the job map</a></p>
     <h2 style="margin:28px 0 12px;font-size:16px">Other cities</h2>
     <nav style="display:flex;flex-wrap:wrap;gap:12px 18px;font-size:14px">${others}</nav>
+    ${siteFooterHtml()}
   </div>
 </div>`
 }

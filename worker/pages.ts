@@ -19,6 +19,7 @@ import {
 import type { BrowseLink } from '../src/lib/browseLinks'
 import { CITY_PAGES } from '../src/lib/cityPages'
 import { FILTER_PAGES } from '../src/lib/filterPages'
+import { FOOTER_GROUPS } from '../src/lib/footerLinks'
 import {
   PATH_ALIASES,
   SITE_EMAIL,
@@ -118,6 +119,25 @@ function browseLinksHtml(page: SitePageContent): string {
   </section>`
 }
 
+/** The site footer as plain HTML, so a crawler that reads only HTML can follow it. */
+export function siteFooterHtml(): string {
+  const groups = FOOTER_GROUPS.map(
+    (group) => `<div>
+      <h2 style="margin:0 0 8px;font-size:13px;color:#f7f9f4">${escapeHtml(group.title)}</h2>
+      <ul style="list-style:none;margin:0;padding:0;display:grid;gap:8px;font-size:13px">${group.links
+        .map(
+          (link) =>
+            `<li><a href="${escapeHtml(link.href)}" style="color:#c8cec3;text-decoration:none">${escapeHtml(link.label)}</a></li>`,
+        )
+        .join('')}</ul>
+    </div>`,
+  ).join('')
+
+  return `<footer style="margin:36px 0 0;padding:24px 0 0;border-top:1px solid #1f2a24">
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:24px 16px">${groups}</div>
+  </footer>`
+}
+
 /** The plain page a crawler reads: brand, menu, heading, text and links. */
 function fallbackBody(page: SitePageContent): string {
   const nav = SITE_PAGES.filter((entry) => entry.index)
@@ -143,6 +163,7 @@ function fallbackBody(page: SitePageContent): string {
     <ul style="list-style:none;padding:0;margin:0 0 30px;display:grid;gap:16px">${points}</ul>
     ${browseLinksHtml(page)}
     <p style="margin:0"><a href="/home" style="display:inline-block;background:#c6ff3f;color:#050505;font-weight:600;text-decoration:none;padding:12px 20px;border-radius:999px">Open the job map</a></p>
+    ${siteFooterHtml()}
   </div>
 </div>`
 }
