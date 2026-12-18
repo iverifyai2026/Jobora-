@@ -22,7 +22,7 @@ import { EMPTY_FILTERS, filtersFromSearch, formatNumber, isFiltering, matchesJob
 import type { Filters } from '../lib/filters'
 import { fetchFeaturedJobs, jobRepository } from '../lib/jobsRepository'
 import { isEnglishListing } from '../lib/language'
-import { NEAR_ME_RADIUS_KM, getVisitorPosition, isNearJob, nearMeBounds } from '../lib/nearMe'
+import { NEAR_ME_RADIUS_KM, distanceKm, getVisitorPosition, isNearJob, nearMeBounds } from '../lib/nearMe'
 import type { NearPoint } from '../lib/nearMe'
 import { savePendingJob } from '../lib/pendingJob'
 import { useRouter } from '../lib/router'
@@ -97,7 +97,15 @@ async function loadBoard(
       merged.push(job)
     }
 
-    const jobs = merged.filter(isEnglishListing).sort(rank)
+    // The nearest role comes first, so the visitor sees the closest job even
+    // when it is far away.
+    const jobs = merged
+      .filter(isEnglishListing)
+      .sort(
+        (a, b) =>
+          distanceKm(near, { lat: a.lat as number, lng: a.lng as number }) -
+          distanceKm(near, { lat: b.lat as number, lng: b.lng as number }),
+      )
     return { jobs, total: jobs.length, source: local.source }
   }
 
@@ -436,7 +444,7 @@ export default function JobsHomePage() {
               <p className="jobs-board-sub">
                 {loading
                   ? 'Loading roles'
-                  : `${formatNumber(jobs.length)} of ${formatNumber(total)} roles · ${near ? `within ${NEAR_ME_RADIUS_KM} km of you` : 'well-known employers first'}`}
+                  : `${formatNumber(jobs.length)} of ${formatNumber(total)} roles · ${near ? `within ${NEAR_ME_RADIUS_KM} km of you, nearest first` : 'well-known employers first'}`}
               </p>
             </div>
             <div className="jobs-board-actions">

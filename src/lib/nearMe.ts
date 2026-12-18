@@ -2,7 +2,7 @@ import type { Job } from '../data/jobs'
 import type { Bounds } from './jobsRepository'
 
 /** How far from the visitor a role can be and still count as near. */
-export const NEAR_ME_RADIUS_KM = 50
+export const NEAR_ME_RADIUS_KM = 200
 
 const EARTH_RADIUS_KM = 6371
 
