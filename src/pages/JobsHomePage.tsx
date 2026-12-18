@@ -59,6 +59,19 @@ type Board = {
   jobs: Job[]
   total: number
   source: 'database' | 'demo'
+  /** True when no role was inside the radius and the nearest roles are shown instead. */
+  nearFallback?: boolean
+  /** Distance to the closest role, in kilometres, when the fallback is on. */
+  nearestKm?: number
+}
+
+/** The whole globe, used when the fallback search needs every pinned role. */
+const WORLD_BOUNDS = { west: -180, south: -90, east: 180, north: 90 }
+/** How many nearest roles the fallback keeps in the list. */
+const NEAR_ME_FALLBACK_LIMIT = 60
+
+function distanceTo(near: NearPoint, job: Job): number {
+  return distanceKm(near, { lat: job.lat as number, lng: job.lng as number })
 }
 
 /**
@@ -78,35 +91,58 @@ async function loadBoard(
       jobRepository.query({ bounds: nearMeBounds(near), zoom: 10 }, base, signal),
       fetchFeaturedJobs(signal),
     ])
-    const featuredJobs = featured.filter(
-      (job) => matchesJob(job, base) && isEnglishListing(job) && isNearJob(job, near),
+    const featuredMatched = featured.filter(
+      (job) => matchesJob(job, base) && isEnglishListing(job) && job.lat !== null && job.lng !== null,
     )
-    const featuredKeys = new Set(featuredJobs.map(roleKey))
-    const seen = new Set<string>()
-    const merged: Job[] = []
 
-    for (const job of featuredJobs) {
-      if (seen.has(job.id)) continue
-      seen.add(job.id)
-      merged.push(job)
-    }
-    for (const job of local.jobs) {
-      if (seen.has(job.id) || featuredKeys.has(roleKey(job))) continue
-      if (!isNearJob(job, near)) continue
-      seen.add(job.id)
-      merged.push(job)
+    const merge = (localJobs: Job[], featuredJobs: Job[]): Job[] => {
+      const featuredKeys = new Set(featuredJobs.map(roleKey))
+      const seen = new Set<string>()
+      const merged: Job[] = []
+      for (const job of featuredJobs) {
+        if (seen.has(job.id)) continue
+        seen.add(job.id)
+        merged.push(job)
+      }
+      for (const job of localJobs) {
+        if (seen.has(job.id) || featuredKeys.has(roleKey(job))) continue
+        seen.add(job.id)
+        merged.push(job)
+      }
+      return merged
     }
 
     // The nearest role comes first, so the visitor sees the closest job even
     // when it is far away.
-    const jobs = merged
-      .filter(isEnglishListing)
-      .sort(
-        (a, b) =>
-          distanceKm(near, { lat: a.lat as number, lng: a.lng as number }) -
-          distanceKm(near, { lat: b.lat as number, lng: b.lng as number }),
-      )
-    return { jobs, total: jobs.length, source: local.source }
+    const sortNearest = (list: Job[]) =>
+      list.filter(isEnglishListing).sort((a, b) => distanceTo(near, a) - distanceTo(near, b))
+
+    const nearJobs = sortNearest(
+      merge(
+        local.jobs.filter((job) => isNearJob(job, near)),
+        featuredMatched.filter((job) => isNearJob(job, near)),
+      ),
+    )
+    if (nearJobs.length > 0) {
+      return { jobs: nearJobs, total: nearJobs.length, source: local.source }
+    }
+
+    // No role inside the radius. Widen the search to the whole world and keep
+    // the roles closest to the visitor, however far away they are.
+    const all = await jobRepository.query({ bounds: WORLD_BOUNDS, zoom: 2 }, base, signal)
+    const nearest = sortNearest(merge(
+      all.jobs.filter((job) => job.lat !== null && job.lng !== null),
+      featuredMatched,
+    ))
+    // Keep the nearest roles; the rest wait behind the "more jobs" button.
+    const jobs = nearest.slice(0, NEAR_ME_FALLBACK_LIMIT)
+    return {
+      jobs,
+      total: nearest.length,
+      source: all.source,
+      nearFallback: jobs.length > 0,
+      nearestKm: jobs.length > 0 ? distanceTo(near, jobs[0]) : undefined,
+    }
   }
 
   const [remote, all, featured] = await Promise.all([
@@ -153,6 +189,9 @@ export default function JobsHomePage() {
   const [near, setNear] = useState<NearPoint | null>(null)
   const [nearState, setNearState] = useState<'idle' | 'locating' | 'active' | 'error'>('idle')
   const [nearError, setNearError] = useState<string | null>(null)
+  // Set when no role is inside the radius and the nearest roles are shown.
+  const [nearFallback, setNearFallback] = useState(false)
+  const [nearestKm, setNearestKm] = useState<number | null>(null)
   const dockRef = useRef<HTMLDivElement>(null)
   const [jobs, setJobs] = useState<Job[]>([])
   // The unfiltered board feeds the counts in the browse card, so they hold
@@ -219,6 +258,8 @@ export default function JobsHomePage() {
         setShown(10)
         setTotal(board.total)
         setSource(board.source)
+        setNearFallback(Boolean(board.nearFallback))
+        setNearestKm(board.nearestKm ?? null)
         setError(null)
         setLoading(false)
       })
@@ -444,7 +485,7 @@ export default function JobsHomePage() {
               <p className="jobs-board-sub">
                 {loading
                   ? 'Loading roles'
-                  : `${formatNumber(jobs.length)} of ${formatNumber(total)} roles · ${near ? `within ${NEAR_ME_RADIUS_KM} km of you, nearest first` : 'well-known employers first'}`}
+                  : `${formatNumber(jobs.length)} of ${formatNumber(total)} roles · ${near ? (nearFallback ? 'nearest jobs to you' : `within ${NEAR_ME_RADIUS_KM} km of you, nearest first`) : 'well-known employers first'}`}
               </p>
             </div>
             <div className="jobs-board-actions">
@@ -470,7 +511,9 @@ export default function JobsHomePage() {
               <span className="jobs-near-note">
                 {loading
                   ? `Finding jobs within ${NEAR_ME_RADIUS_KM} km of you`
-                  : `${formatNumber(jobs.length)} ${jobs.length === 1 ? 'job' : 'jobs'} within ${NEAR_ME_RADIUS_KM} km of you`}
+                  : nearFallback && nearestKm !== null
+                    ? `No jobs within ${NEAR_ME_RADIUS_KM} km of you · showing the nearest jobs. Closest is ${formatNumber(Math.round(nearestKm))} km away.`
+                    : `${formatNumber(jobs.length)} ${jobs.length === 1 ? 'job' : 'jobs'} within ${NEAR_ME_RADIUS_KM} km of you`}
               </span>
             )}
             {nearState === 'error' && nearError && (
@@ -496,7 +539,9 @@ export default function JobsHomePage() {
           {!loading && !error && jobs.length === 0 && (
             <EmptyState icon={<SearchX size={20} />}>
               {near
-                ? `No jobs within ${NEAR_ME_RADIUS_KM} km of you. Turn off Jobs near me to see every role.`
+                ? nearFallback
+                  ? 'No jobs with a location were found. Turn off Jobs near me to see every role.'
+                  : `No jobs within ${NEAR_ME_RADIUS_KM} km of you. Turn off Jobs near me to see every role.`
                 : 'No roles match this search. Clear the search to see more.'}
             </EmptyState>
           )}
