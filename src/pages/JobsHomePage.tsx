@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowUpRight, Globe, Lock, SearchX, SlidersHorizontal, TriangleAlert } from 'lucide-react'
+import { ArrowUpRight, Globe, Lock, MapPin, SearchX, SlidersHorizontal, TriangleAlert } from 'lucide-react'
 import AuthPrompt from '../components/AuthPrompt'
 import JobsBrowseCard from '../components/JobsBrowseCard'
 import ListFilterCard from '../components/ListFilterCard'
@@ -22,6 +22,8 @@ import { EMPTY_FILTERS, filtersFromSearch, formatNumber, isFiltering, matchesJob
 import type { Filters } from '../lib/filters'
 import { fetchFeaturedJobs, jobRepository } from '../lib/jobsRepository'
 import { isEnglishListing } from '../lib/language'
+import { NEAR_ME_RADIUS_KM, getVisitorPosition, isNearJob, nearMeBounds } from '../lib/nearMe'
+import type { NearPoint } from '../lib/nearMe'
 import { savePendingJob } from '../lib/pendingJob'
 import { useRouter } from '../lib/router'
 import { DEFAULT_CTA, DEFAULT_FOOTER_LINKS, DEFAULT_HERO, getFooterLinks, getHomepageCta, getHomepageHero } from '../lib/siteContent'
@@ -64,7 +66,41 @@ type Board = {
  * companies, the remote roles, then the newest roles to fill the rest of the
  * list. A role that appears twice is shown once.
  */
-async function loadBoard(base: Filters, signal: AbortSignal): Promise<Board> {
+async function loadBoard(
+  base: Filters,
+  signal: AbortSignal,
+  near: NearPoint | null = null,
+): Promise<Board> {
+  // Near me reads the jobs pinned around the visitor instead of the remote
+  // roles. The radius test then drops the corners of the box.
+  if (near) {
+    const [local, featured] = await Promise.all([
+      jobRepository.query({ bounds: nearMeBounds(near), zoom: 10 }, base, signal),
+      fetchFeaturedJobs(signal),
+    ])
+    const featuredJobs = featured.filter(
+      (job) => matchesJob(job, base) && isEnglishListing(job) && isNearJob(job, near),
+    )
+    const featuredKeys = new Set(featuredJobs.map(roleKey))
+    const seen = new Set<string>()
+    const merged: Job[] = []
+
+    for (const job of featuredJobs) {
+      if (seen.has(job.id)) continue
+      seen.add(job.id)
+      merged.push(job)
+    }
+    for (const job of local.jobs) {
+      if (seen.has(job.id) || featuredKeys.has(roleKey(job))) continue
+      if (!isNearJob(job, near)) continue
+      seen.add(job.id)
+      merged.push(job)
+    }
+
+    const jobs = merged.filter(isEnglishListing).sort(rank)
+    return { jobs, total: jobs.length, source: local.source }
+  }
+
   const [remote, all, featured] = await Promise.all([
     // Remote roles come first, unless the visitor picked another work type.
     base.workType ? Promise.resolve(null) : jobRepository.list({ ...base, workType: 'Remote' }, signal),
@@ -106,6 +142,9 @@ export default function JobsHomePage() {
   const [query, setQuery] = useState(() => filtersFromSearch(search).q)
   const [filters, setFilters] = useState<Filters>(() => ({ ...filtersFromSearch(search), q: '' }))
   const [filterOpen, setFilterOpen] = useState(false)
+  const [near, setNear] = useState<NearPoint | null>(null)
+  const [nearState, setNearState] = useState<'idle' | 'locating' | 'active' | 'error'>('idle')
+  const [nearError, setNearError] = useState<string | null>(null)
   const dockRef = useRef<HTMLDivElement>(null)
   const [jobs, setJobs] = useState<Job[]>([])
   // The unfiltered board feeds the counts in the browse card, so they hold
@@ -146,7 +185,7 @@ export default function JobsHomePage() {
     setLoading(true)
 
     const base = { ...filters, q: query.trim() }
-    const filtered = isFiltering(base)
+    const filtered = isFiltering(base) || Boolean(near)
 
     // The browse card counts the full board. A filter in the address filters
     // the list, so read the unfiltered board once for the card and keep those
@@ -161,7 +200,7 @@ export default function JobsHomePage() {
         .catch(() => {})
     }
 
-    loadBoard(base, controller.signal)
+    loadBoard(base, controller.signal, near)
       .then((board) => {
         if (cancelled) return
         setJobs(board.jobs)
@@ -187,7 +226,7 @@ export default function JobsHomePage() {
       cancelled = true
       controller.abort()
     }
-  }, [query, filters])
+  }, [query, filters, near])
 
   // A tap outside the card and its button closes the card.
   useEffect(() => {
@@ -215,6 +254,31 @@ export default function JobsHomePage() {
   }, [])
 
   const patchFilters = (patch: Partial<Filters>) => setFilters((prev) => ({ ...prev, ...patch }))
+
+  // The button turns the near filter on and off. The browser asks the visitor
+  // once, then the board keeps the roles inside the radius.
+  const toggleNearMe = () => {
+    if (near) {
+      setNear(null)
+      setNearState('idle')
+      setNearError(null)
+      return
+    }
+    if (nearState === 'locating') return
+    setNearState('locating')
+    setNearError(null)
+    getVisitorPosition()
+      .then((point) => {
+        setNear(point)
+        setNearState('active')
+      })
+      .catch((reason: unknown) => {
+        setNearState('error')
+        setNearError(
+          reason instanceof Error ? reason.message : 'Could not find your location. Try again.',
+        )
+      })
+  }
 
   // How many filters are on, for the badge on the fixed button.
   const activeFilters = Object.values(filters).filter((value) => value !== '' && value !== false).length
@@ -372,7 +436,7 @@ export default function JobsHomePage() {
               <p className="jobs-board-sub">
                 {loading
                   ? 'Loading roles'
-                  : `${formatNumber(jobs.length)} of ${formatNumber(total)} roles · well-known employers first`}
+                  : `${formatNumber(jobs.length)} of ${formatNumber(total)} roles · ${near ? `within ${NEAR_ME_RADIUS_KM} km of you` : 'well-known employers first'}`}
               </p>
             </div>
             <div className="jobs-board-actions">
@@ -380,6 +444,32 @@ export default function JobsHomePage() {
                 Map
               </Button>
             </div>
+          </div>
+
+          <div className="jobs-near">
+            <Button
+              variant={near ? 'primary' : 'secondary'}
+              size="sm"
+              className="jobs-near-btn"
+              aria-pressed={Boolean(near)}
+              disabled={nearState === 'locating'}
+              icon={<MapPin size={15} aria-hidden="true" />}
+              onClick={toggleNearMe}
+            >
+              {nearState === 'locating' ? 'Finding your location' : 'Jobs near me'}
+            </Button>
+            {near && (
+              <span className="jobs-near-note">
+                {loading
+                  ? `Finding jobs within ${NEAR_ME_RADIUS_KM} km of you`
+                  : `${formatNumber(jobs.length)} ${jobs.length === 1 ? 'job' : 'jobs'} within ${NEAR_ME_RADIUS_KM} km of you`}
+              </span>
+            )}
+            {nearState === 'error' && nearError && (
+              <span className="jobs-near-error" role="alert">
+                {nearError}
+              </span>
+            )}
           </div>
 
           {loading && jobs.length === 0 && (
@@ -397,7 +487,9 @@ export default function JobsHomePage() {
 
           {!loading && !error && jobs.length === 0 && (
             <EmptyState icon={<SearchX size={20} />}>
-              No roles match this search. Clear the search to see more.
+              {near
+                ? `No jobs within ${NEAR_ME_RADIUS_KM} km of you. Turn off Jobs near me to see every role.`
+                : 'No roles match this search. Clear the search to see more.'}
             </EmptyState>
           )}
 

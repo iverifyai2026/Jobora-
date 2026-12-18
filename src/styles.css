@@ -3989,6 +3989,27 @@ button {
   gap: var(--space-1);
 }
 
+/* The near-me filter sits right above the first job card. */
+.jobs-near {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-half) var(--space-1);
+  margin-bottom: var(--space-1);
+}
+
+.jobs-near-note {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.jobs-near-error {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--error-text);
+}
+
 /* The browse card: links to every category, work type, country and city. */
 .jobs-browse {
   margin: var(--space-2) 0;
