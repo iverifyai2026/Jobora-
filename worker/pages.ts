@@ -258,6 +258,7 @@ function notFoundPage(request: Request): Response {
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="google-adsense-account" content="ca-pub-8363905394048806">
     <meta name="robots" content="noindex, follow" />
     <title>Page not found | ${SITE_NAME}</title>
     <meta name="description" content="This page does not exist. Open the Jobora job map to find open roles." />
