@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Globe, List, TriangleAlert } from 'lucide-react'
+import AdsterraBanner, { ADSTERRA_300X250_CODE } from './components/AdsterraBanner'
 import CityJobsPanel from './components/CityJobsPanel'
 import FilterBar from './components/FilterBar'
 import JobListView from './components/JobListView'
@@ -29,6 +30,9 @@ import { useRouter } from './lib/router'
 import { useDayNightTheme } from './lib/theme'
 
 type Focus = { lat: number; lng: number; zoom: number; nonce: number }
+
+/** The map ad shows once in a browser session; this marks that it was shown. */
+const MAP_AD_SESSION_KEY = 'jobora:map-ad-seen'
 
 export default function MapScreen() {
   const theme = useDayNightTheme()
@@ -60,6 +64,25 @@ export default function MapScreen() {
   // Distance from the top of the stage to the bottom of the filter card: the
   // toggle and the list start below the card, wherever it wraps.
   const [barBottom, setBarBottom] = useState(76)
+  // The map ad docks under the map, so it never sits over a pin or a control.
+  // It stays closed for the rest of the session once it was shown.
+  const [mapAdOpen, setMapAdOpen] = useState(() => {
+    if (typeof window !== 'undefined' && window.innerHeight <= 560) return false
+    try {
+      return sessionStorage.getItem(MAP_AD_SESSION_KEY) !== '1'
+    } catch {
+      return true
+    }
+  })
+
+  useEffect(() => {
+    if (!mapAdOpen || listOpen) return
+    try {
+      sessionStorage.setItem(MAP_AD_SESSION_KEY, '1')
+    } catch {
+      // Storage is off: the ad shows on this page view only.
+    }
+  }, [mapAdOpen, listOpen])
 
   useEffect(() => {
     if (!viewport) return
@@ -361,6 +384,19 @@ export default function MapScreen() {
           />
         )}
       </div>
+
+      {mapAdOpen && !listOpen && (
+        <div className="map-ad-dock">
+          <AdsterraBanner
+            code={ADSTERRA_300X250_CODE}
+            width={300}
+            height={250}
+            reloadKey="map"
+            className="map-ad-card"
+            onClose={() => setMapAdOpen(false)}
+          />
+        </div>
+      )}
     </div>
   )
 }

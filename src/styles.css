@@ -5952,6 +5952,103 @@ button {
   }
 }
 
+/* Sponsored banners: labelled cards with one Adsterra frame each. */
+.ad-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-1);
+  width: fit-content;
+  max-width: 100%;
+  /* No side padding on phones, so a 300px or 320px banner fits at 360px. */
+  padding: var(--space-1) 0;
+  border: 1px solid var(--panel-border-soft);
+  border-radius: var(--radius-card);
+  background: var(--panel-bg);
+  box-shadow: var(--card-shadow);
+}
+
+.ad-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+  padding: 0 var(--space-1);
+}
+
+.ad-label {
+  min-height: 24px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.ad-close {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  flex: none;
+  border: 1px solid var(--panel-border);
+  border-radius: var(--radius-pill);
+  background: var(--panel-bg-2);
+  color: var(--text-soft);
+  cursor: pointer;
+  transition: border-color 0.16s ease, background-color 0.16s ease, color 0.16s ease;
+}
+
+.ad-close:hover {
+  border-color: var(--accent-border-soft);
+  background: var(--hover);
+  color: var(--text);
+}
+
+.ad-close:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 2px;
+  border-color: var(--accent-border);
+}
+
+.ad-slot {
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: var(--panel-bg-2);
+}
+
+.ad-frame {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.jobs-marquee-ad {
+  margin: var(--space-2) auto 0;
+}
+
+.jobs-list-ad {
+  margin: var(--space-4) auto 0;
+}
+
+.site-article-ad {
+  margin: var(--space-2) auto;
+}
+
+.map-ad-dock {
+  flex: none;
+  display: flex;
+  justify-content: center;
+  padding: var(--space-1) var(--space-2) max(var(--space-2), env(safe-area-inset-bottom));
+  border-top: 1px solid var(--panel-border-soft);
+  background: var(--bar-bg);
+}
+
+.map-ad-card {
+  box-shadow: var(--panel-shadow);
+}
+
 /* ---------- top bar ---------- */
 
 .topbar {
@@ -7030,6 +7127,14 @@ button {
 }
 
 @media (min-width: 720px) {
+  .ad-card {
+    padding: var(--space-2);
+  }
+
+  .ad-card .ad-head {
+    padding: 0;
+  }
+
   .job-list-head {
     padding: var(--space-1) max(var(--space-3), calc((100% - 1120px) / 2)) var(--space-1)
       max(156px, calc((100% - 1120px) / 2));

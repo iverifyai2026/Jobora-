@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowUpRight, Globe, Lock, MapPin, SearchX, SlidersHorizontal, TriangleAlert } from 'lucide-react'
+import AdsterraBanner, { ADSTERRA_300X250_CODE, ADSTERRA_320X50_CODE } from '../components/AdsterraBanner'
 import AuthPrompt from '../components/AuthPrompt'
 import JobsBrowseCard from '../components/JobsBrowseCard'
 import ListFilterCard from '../components/ListFilterCard'
@@ -380,10 +381,10 @@ export default function JobsHomePage() {
     setAskOpen(true)
   }
 
-  // The sponsored card sits after the sixth visible role, or at the end when
+  // The sponsored card sits after the third visible role, or at the end when
   // the list is shorter. A new filter set reloads it into a fresh slot.
   const visibleJobs = jobs.slice(0, shown)
-  const adAfter = Math.min(6, visibleJobs.length)
+  const adAfter = Math.min(3, visibleJobs.length)
   const adReloadKey = JSON.stringify([query.trim(), filters, near])
 
   return (
@@ -481,6 +482,16 @@ export default function JobsHomePage() {
               </div>
             </div>
           </section>
+        )}
+
+        {ADSTERRA_320X50_CODE && (
+          <AdsterraBanner
+            code={ADSTERRA_320X50_CODE}
+            width={320}
+            height={50}
+            reloadKey={adReloadKey}
+            className="jobs-marquee-ad"
+          />
         )}
 
         <section className="jobs-board" aria-labelledby="jobs-board-title">
@@ -591,6 +602,14 @@ export default function JobsHomePage() {
               : 'Demonstration roles — the Jobora database is not connected.'}
           </p>
         </section>
+
+        <AdsterraBanner
+          code={ADSTERRA_300X250_CODE}
+          width={300}
+          height={250}
+          reloadKey={adReloadKey}
+          className="jobs-list-ad"
+        />
 
         <SiteFooter links={footerLinks} />
       </main>
