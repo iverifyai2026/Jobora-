@@ -5912,6 +5912,46 @@ button {
   }
 }
 
+/* Sponsored card in the job list: the job card box with one ad slot. */
+.job-card.job-ad {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-1);
+  padding: var(--space-2);
+}
+
+.job-ad-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+}
+
+.job-ad-label {
+  min-height: 24px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.job-ad-slot {
+  width: 100%;
+  min-width: 0;
+  min-height: 96px;
+}
+
+.job-ad-slot iframe,
+.job-ad-slot img {
+  max-width: 100%;
+}
+
+@media (min-width: 720px) {
+  .job-card.job-ad {
+    padding: var(--space-2) var(--space-3);
+  }
+}
+
 /* ---------- top bar ---------- */
 
 .topbar {

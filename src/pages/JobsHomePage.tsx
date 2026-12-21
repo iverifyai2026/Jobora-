@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowUpRight, Globe, Lock, MapPin, SearchX, SlidersHorizontal, TriangleAlert } from 'lucide-react'
 import AuthPrompt from '../components/AuthPrompt'
 import JobsBrowseCard from '../components/JobsBrowseCard'
 import ListFilterCard from '../components/ListFilterCard'
 import SiteFooter from '../components/SiteFooter'
+import SponsoredAd from '../components/SponsoredAd'
 import TopBar from '../components/TopBar'
 import {
   ApplyAction,
@@ -379,6 +380,12 @@ export default function JobsHomePage() {
     setAskOpen(true)
   }
 
+  // The sponsored card sits after the sixth visible role, or at the end when
+  // the list is shorter. A new filter set reloads it into a fresh slot.
+  const visibleJobs = jobs.slice(0, shown)
+  const adAfter = Math.min(6, visibleJobs.length)
+  const adReloadKey = JSON.stringify([query.trim(), filters, near])
+
   return (
     <div className="jobs-page">
       <TopBar
@@ -547,13 +554,16 @@ export default function JobsHomePage() {
           )}
 
           <StaggerGroup className="jobs-list">
-            {jobs.slice(0, shown).map((job, index) => (
-              <StaggerItem key={job.id} index={index}>
-                <JobCard
-                  job={job}
-                  action={<ApplyAction job={job} unlocked={Boolean(session)} onRequireAuth={applyFrom} />}
-                />
-              </StaggerItem>
+            {visibleJobs.map((job, index) => (
+              <Fragment key={job.id}>
+                <StaggerItem index={index}>
+                  <JobCard
+                    job={job}
+                    action={<ApplyAction job={job} unlocked={Boolean(session)} onRequireAuth={applyFrom} />}
+                  />
+                </StaggerItem>
+                {index === adAfter - 1 && <SponsoredAd reloadKey={adReloadKey} />}
+              </Fragment>
             ))}
           </StaggerGroup>
 
