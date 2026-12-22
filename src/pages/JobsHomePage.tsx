@@ -549,7 +549,7 @@ export default function JobsHomePage() {
               {near
                 ? nearFallback
                   ? 'No jobs with a location were found. Turn off Jobs near me to see every role.'
-                  : `No jobs within ${NEAR_ME_RADIUS_KM} km of you. Turn off Jobs near me to see every role.`}
+                  : `No jobs within ${NEAR_ME_RADIUS_KM} km of you. Turn off Jobs near me to see every role.`
                 : 'No roles match this search. Clear the search to see more.'}
             </EmptyState>
           )}
