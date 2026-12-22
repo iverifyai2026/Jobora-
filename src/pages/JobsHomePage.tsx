@@ -1,13 +1,31 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowUpRight, Globe, Lock, MapPin, SearchX, SlidersHorizontal, TriangleAlert } from 'lucide-react'
+import type { RefObject } from 'react'
+import {
+  ArrowRight,
+  ArrowUpRight,
+  Bell,
+  ChevronDown,
+  Globe,
+  Lock,
+  Moon,
+  Plus,
+  Search,
+  SearchX,
+  SlidersHorizontal,
+  Star,
+  Sun,
+  TriangleAlert,
+  X,
+} from 'lucide-react'
+import AccountMenu from '../components/AccountMenu'
 import AdsterraBanner, { ADS_ENABLED, ADSTERRA_300X250_CODE, ADSTERRA_320X50_CODE } from '../components/AdsterraBanner'
 import AuthPrompt from '../components/AuthPrompt'
 import FaqSection from '../components/FaqSection'
 import JobsBrowseCard from '../components/JobsBrowseCard'
 import ListFilterCard from '../components/ListFilterCard'
 import SiteFooter from '../components/SiteFooter'
+import SiteMenu from '../components/SiteMenu'
 import SponsoredAd from '../components/SponsoredAd'
-import TopBar from '../components/TopBar'
 import {
   ApplyAction,
   Button,
@@ -37,6 +55,14 @@ const KNOWN_EMPLOYERS = new Set(WELL_KNOWN_EMPLOYERS.map((name) => name.toLowerC
 function isKnownEmployer(name: string): boolean {
   return KNOWN_EMPLOYERS.has(name.toLowerCase())
 }
+
+type SortKey = 'newest' | 'remote' | 'salary'
+
+const SORT_OPTIONS: { key: SortKey; label: string }[] = [
+  { key: 'newest', label: 'Newest first' },
+  { key: 'remote', label: 'Remote first' },
+  { key: 'salary', label: 'Salary first' },
+]
 
 /**
  * A name a visitor knows comes first, then remote roles, then roles that publish
@@ -177,9 +203,15 @@ async function loadBoard(
   }
 }
 
+function scrollToLatest(ref: RefObject<HTMLElement>) {
+  if (!ref.current) return
+  const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  ref.current.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' })
+}
+
 /**
- * The first page. The job list comes first: remote roles, then roles with a
- * salary, and every card shows its location. The map lives behind its button.
+ * The first page. The job list comes first: the hero search, quick filters and
+ * featured employers, then the latest roles. The map lives behind its button.
  */
 export default function JobsHomePage() {
   const { session } = useAuth()
@@ -196,6 +228,9 @@ export default function JobsHomePage() {
   const [nearFallback, setNearFallback] = useState(false)
   const [nearestKm, setNearestKm] = useState<number | null>(null)
   const dockRef = useRef<HTMLDivElement>(null)
+  const searchRef = useRef<HTMLDivElement>(null)
+  const sortRef = useRef<HTMLDivElement>(null)
+  const latestRef = useRef<HTMLElement>(null)
   const [jobs, setJobs] = useState<Job[]>([])
   // The unfiltered board feeds the counts in the browse card, so they hold
   // still while a filter is on.
@@ -210,9 +245,31 @@ export default function JobsHomePage() {
   // The board draws 60 roles at a time. The rest wait for the button, so the
   // page stays quick however many roles the database holds.
   const [shown, setShown] = useState(10)
-  const [cta, setCta] = useState<HomepageCta>(DEFAULT_CTA)
   const [hero, setHero] = useState<HomepageHero>(DEFAULT_HERO)
+  const [cta, setCta] = useState<HomepageCta>(DEFAULT_CTA)
   const [footerLinks, setFooterLinks] = useState<FooterLink[]>(DEFAULT_FOOTER_LINKS)
+  // Home page controls: warm light theme by default, quick filters and sorting.
+  const [darkMode, setDarkMode] = useState(false)
+  const [recentOnly, setRecentOnly] = useState(false)
+  const [sort, setSort] = useState<SortKey>('newest')
+  const [sortOpen, setSortOpen] = useState(false)
+  const [searchOpen, setSearchOpen] = useState(false)
+  const [savedIds, setSavedIds] = useState<Set<string>>(() => {
+    try {
+      const raw = localStorage.getItem('jobora.saved-jobs')
+      return raw ? new Set(JSON.parse(raw) as string[]) : new Set()
+    } catch {
+      return new Set()
+    }
+  })
+  const [hiddenIds, setHiddenIds] = useState<Set<string>>(() => {
+    try {
+      const raw = localStorage.getItem('jobora.hidden-jobs')
+      return raw ? new Set(JSON.parse(raw) as string[]) : new Set()
+    } catch {
+      return new Set()
+    }
+  })
 
   // A browse link changes the address, not the component. Read the address
   // again when it changes and apply its filter to the list.
@@ -290,6 +347,50 @@ export default function JobsHomePage() {
     return () => document.removeEventListener('mousedown', onPointerDown)
   }, [filterOpen])
 
+  // Keep saved and hidden jobs across reloads.
+  useEffect(() => {
+    try {
+      localStorage.setItem('jobora.saved-jobs', JSON.stringify([...savedIds]))
+    } catch {
+      // Ignore storage errors.
+    }
+  }, [savedIds])
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('jobora.hidden-jobs', JSON.stringify([...hiddenIds]))
+    } catch {
+      // Ignore storage errors.
+    }
+  }, [hiddenIds])
+
+  // A tap outside the search bar closes its suggestions.
+  useEffect(() => {
+    if (!searchOpen) return
+    function onPointerDown(event: MouseEvent) {
+      if (!searchRef.current?.contains(event.target as Node)) setSearchOpen(false)
+    }
+    document.addEventListener('mousedown', onPointerDown)
+    return () => document.removeEventListener('mousedown', onPointerDown)
+  }, [searchOpen])
+
+  // A tap outside the sort pill closes its menu.
+  useEffect(() => {
+    if (!sortOpen) return
+    function onPointerDown(event: MouseEvent) {
+      if (!sortRef.current?.contains(event.target as Node)) setSortOpen(false)
+    }
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') setSortOpen(false)
+    }
+    document.addEventListener('mousedown', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [sortOpen])
+
   useEffect(() => {
     let cancelled = false
     Promise.all([getHomepageCta(), getHomepageHero(), getFooterLinks()])
@@ -332,8 +433,10 @@ export default function JobsHomePage() {
       })
   }
 
-  // How many filters are on, for the badge on the fixed button.
-  const activeFilters = Object.values(filters).filter((value) => value !== '' && value !== false).length
+  // How many filters are on, for the badge on the Filters pill.
+  const activeFilters =
+    Object.values(filters).filter((value) => value !== '' && value !== false).length +
+    (recentOnly ? 1 : 0)
 
   const countries = useMemo(
     () => [...new Set(CITIES.map((city) => city.country))].sort((a, b) => a.localeCompare(b)),
@@ -352,12 +455,6 @@ export default function JobsHomePage() {
       .slice(0, 16)
       .map(([name, count]) => ({ name, count }))
   }, [jobs])
-
-  const remoteCount = useMemo(
-    () => jobs.filter((job) => job.workArrangement === 'Remote').length,
-    [jobs],
-  )
-  const salaryCount = useMemo(() => jobs.filter((job) => job.salary).length, [jobs])
 
   const suggestions = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -382,108 +479,325 @@ export default function JobsHomePage() {
     setAskOpen(true)
   }
 
+  const toggleSaved = (job: Job) => {
+    setSavedIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(job.id)) next.delete(job.id)
+      else next.add(job.id)
+      return next
+    })
+  }
+
+  const hideJob = (job: Job) => {
+    setHiddenIds((prev) => new Set(prev).add(job.id))
+  }
+
+  const openCompany = (name: string) => {
+    setFilters(EMPTY_FILTERS)
+    setRecentOnly(false)
+    setNear(null)
+    setNearState('idle')
+    setNearError(null)
+    setQuery(name)
+    setSearchOpen(false)
+    setShown(10)
+    window.requestAnimationFrame(() => scrollToLatest(latestRef))
+  }
+
+  const heroParts = useMemo(() => {
+    const words = hero.hook.trim().split(/\s+/).filter(Boolean)
+    if (words.length <= 1) return { lead: words.join(' '), accent: '' }
+    const accent = words.pop() ?? ''
+    return { lead: words.join(' '), accent }
+  }, [hero.hook])
+
+  const sortLabel = SORT_OPTIONS.find((option) => option.key === sort)?.label ?? 'Newest first'
+
+  // Quick filters and sorting happen on the loaded page, so each tap is fast.
+  const sortedJobs = useMemo(() => {
+    let list = recentOnly
+      ? jobs.filter((job) => job.postedDaysAgo !== null && job.postedDaysAgo <= 1)
+      : jobs
+    if (hiddenIds.size > 0) list = list.filter((job) => !hiddenIds.has(job.id))
+    const next = [...list]
+    if (sort === 'newest') {
+      next.sort((a, b) => (a.postedDaysAgo ?? 999) - (b.postedDaysAgo ?? 999) || a.title.localeCompare(b.title))
+    } else if (sort === 'remote') {
+      next.sort(
+        (a, b) =>
+          Number(b.workArrangement === 'Remote') - Number(a.workArrangement === 'Remote') ||
+          (a.postedDaysAgo ?? 999) - (b.postedDaysAgo ?? 999),
+      )
+    } else {
+      next.sort(
+        (a, b) =>
+          Number(Boolean(b.salary)) - Number(Boolean(a.salary)) ||
+          (a.postedDaysAgo ?? 999) - (b.postedDaysAgo ?? 999),
+      )
+    }
+    return next
+  }, [jobs, recentOnly, sort, hiddenIds])
+
   // The sponsored card sits after the third visible role, or at the end when
   // the list is shorter. A new filter set reloads it into a fresh slot.
-  const visibleJobs = jobs.slice(0, shown)
+  const visibleJobs = sortedJobs.slice(0, shown)
   const adAfter = Math.min(3, visibleJobs.length)
-  const adReloadKey = JSON.stringify([query.trim(), filters, near])
+  const adReloadKey = JSON.stringify([query.trim(), filters, near, recentOnly, sort])
 
   return (
-    <div className="jobs-page">
-      <TopBar
-        query={query}
-        onQueryChange={setQuery}
-        suggestions={suggestions}
-        cityCompanies={cityCompanies}
-        onPickCity={(id) => {
-          const city = CITIES.find((entry) => entry.id === id)
-          if (city) setQuery(city.name)
-        }}
-        openRoles={total}
-      />
+    <div className={`jobs-page home-v2${darkMode ? ' is-dark' : ''}`}>
+      <header className="home-header">
+        <div className="home-header-inner">
+          <a className="home-brand" href="/" aria-label="Jobora home">
+            jobora
+          </a>
+          <div className="home-header-actions">
+            <button
+              type="button"
+              className="home-theme-btn"
+              onClick={() => setDarkMode((value) => !value)}
+              aria-label={darkMode ? 'Switch to light theme' : 'Switch to dark theme'}
+              title={darkMode ? 'Light theme' : 'Dark theme'}
+            >
+              {darkMode ? <Moon size={19} aria-hidden="true" /> : <Sun size={19} aria-hidden="true" />}
+            </button>
+            <AccountMenu minimal />
+            <SiteMenu withLabel />
+          </div>
+        </div>
+      </header>
 
-      <main className="jobs-main">
-        <section className="jobs-hero" aria-labelledby="jobs-hook">
-          <div className="jobs-hero-copy">
-            <p className="jobs-eyebrow">
+      <main className="jobs-main home-main">
+        <section className="home-hero" aria-labelledby="jobs-hook">
+          {hero.eyebrow && (
+            <p className="home-eyebrow">
               <span className="dot" />
               {hero.eyebrow}
             </p>
-            <h1 className="jobs-hook" id="jobs-hook">
-              {hero.hook}
-            </h1>
-            <p className="jobs-lead">{hero.lead}</p>
+          )}
+          <h1 className="home-hero-title" id="jobs-hook">
+            {heroParts.lead}{' '}
+            {heroParts.accent && <em>{heroParts.accent}</em>}
+          </h1>
+          {hero.lead && <p className="home-hero-lead">{hero.lead}</p>}
 
-            <div className="jobs-stats">
-              <div className="jobs-stat">
-                <strong className="is-green">{formatNumber(total)}</strong>
-                <span>open roles</span>
-              </div>
-              <div className="jobs-stat">
-                <strong>{formatNumber(remoteCount)}</strong>
-                <span>remote in list</span>
-              </div>
-              <div className="jobs-stat">
-                <strong>{formatNumber(salaryCount)}</strong>
-                <span>show a salary</span>
-              </div>
-            </div>
-          </div>
+          <p className="home-stats">
+            <strong>{formatNumber(total)}</strong> open jobs in <strong>{formatNumber(countries.length)}</strong> countries
+          </p>
 
-          <aside className="jobs-cta ui-card">
-            <span className="jobs-cta-icon" aria-hidden="true">
-              <Lock size={17} />
-            </span>
-            <h2 className="jobs-cta-title">{cta.title}</h2>
-            <p className="jobs-cta-text">{cta.text}</p>
-            <Button
-              variant="primary"
-              size="lg"
-              block
-              iconAfter={<ArrowUpRight size={16} aria-hidden="true" />}
-              onClick={() => {
-                setAskJob(null)
-                setAskOpen(true)
+          <div className="home-search-wrap" ref={searchRef}>
+            <form
+              className="home-search"
+              role="search"
+              onSubmit={(event) => {
+                event.preventDefault()
+                if (suggestions[0] && query.trim()) setQuery(suggestions[0].name)
+                setSearchOpen(false)
+                setShown(10)
+                window.requestAnimationFrame(() => scrollToLatest(latestRef))
               }}
             >
-              {cta.buttonLabel}
-            </Button>
-            <Button
-              variant="secondary"
-              block
-              className="jobs-cta-map"
-              icon={<Globe size={16} aria-hidden="true" />}
-              onClick={() => navigate('/home')}
+              <Search size={21} className="home-search-icon" aria-hidden="true" />
+              <input
+                type="search"
+                value={query}
+                placeholder="Role, company or city"
+                aria-label="Search jobs by role, company or city"
+                onChange={(event) => {
+                  setQuery(event.target.value)
+                  setSearchOpen(true)
+                }}
+                onFocus={() => setSearchOpen(true)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Escape') setSearchOpen(false)
+                }}
+              />
+              {query && (
+                <button
+                  type="button"
+                  className="home-search-clear"
+                  onClick={() => setQuery('')}
+                  aria-label="Clear search"
+                >
+                  <X size={16} aria-hidden="true" />
+                </button>
+              )}
+              <button type="submit" className="home-search-go" aria-label="Search jobs">
+                <ArrowRight size={21} aria-hidden="true" />
+              </button>
+            </form>
+
+            {searchOpen && query.trim().length > 0 && suggestions.length > 0 && (
+              <ul className="suggestions">
+                {suggestions.map((city) => (
+                  <li key={city.id}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setQuery(city.name)
+                        setSearchOpen(false)
+                        setShown(10)
+                        window.requestAnimationFrame(() => scrollToLatest(latestRef))
+                      }}
+                    >
+                      <span className="suggestion-dot" style={{ background: city.accent }} />
+                      <span className="suggestion-city">{city.name}</span>
+                      <span className="suggestion-country">{city.country}</span>
+                      <span className="suggestion-count">
+                        {formatNumber(cityCompanies.get(city.id) ?? 0)} companies
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          <div className="home-quick-filters">
+            <div className="home-filter-anchor" ref={dockRef}>
+              <button
+                type="button"
+                className="home-pill home-pill-dark"
+                aria-expanded={filterOpen}
+                aria-controls="jobs-filter-card"
+                onClick={() => setFilterOpen((open) => !open)}
+              >
+                <SlidersHorizontal size={16} aria-hidden="true" />
+                Filters
+                {activeFilters > 0 && <span className="home-pill-count">{activeFilters}</span>}
+              </button>
+              {filterOpen && (
+                <div className="home-filter-pop">
+                  <ListFilterCard
+                    filters={filters}
+                    countries={countries}
+                    resultCount={jobs.length}
+                    onChange={patchFilters}
+                    onReset={() => setFilters(EMPTY_FILTERS)}
+                    onClose={() => setFilterOpen(false)}
+                    nearActive={Boolean(near)}
+                    nearBusy={nearState === 'locating'}
+                    onToggleNear={toggleNearMe}
+                  />
+                </div>
+              )}
+            </div>
+
+            <button
+              type="button"
+              className={`home-pill${filters.workType === 'Remote' ? ' is-on' : ''}`}
+              aria-pressed={filters.workType === 'Remote'}
+              onClick={() => {
+                setShown(10)
+                patchFilters({ workType: filters.workType === 'Remote' ? '' : 'Remote' })
+              }}
             >
-              Open the map
-            </Button>
-            <p className="jobs-cta-note">{cta.note}</p>
-          </aside>
+              Remote
+            </button>
+
+            <button
+              type="button"
+              className={`home-pill${recentOnly ? ' is-on' : ''}`}
+              aria-pressed={recentOnly}
+              onClick={() => {
+                setShown(10)
+                setRecentOnly((value) => !value)
+              }}
+            >
+              Last 24h
+            </button>
+
+          </div>
+
+          {near && (
+            <div className="jobs-near home-near-row">
+              <span className="jobs-near-note">
+                {loading
+                  ? `Finding jobs within ${NEAR_ME_RADIUS_KM} km of you`
+                  : nearFallback && nearestKm !== null
+                    ? `No jobs within ${NEAR_ME_RADIUS_KM} km of you · showing the nearest jobs. Closest is ${formatNumber(Math.round(nearestKm))} km away.`
+                    : `${formatNumber(jobs.length)} ${jobs.length === 1 ? 'job' : 'jobs'} within ${NEAR_ME_RADIUS_KM} km of you`}
+              </span>
+            </div>
+          )}
+          {nearState === 'error' && nearError && (
+            <div className="jobs-near home-near-row">
+              <span className="jobs-near-error" role="alert">
+                {nearError}
+              </span>
+            </div>
+          )}
         </section>
 
         {companies.length > 0 && (
-          <section className="jobs-companies" aria-label="Companies hiring now">
-            <div className="jobs-companies-head">
-              <h2 className="jobs-companies-title">Companies hiring now</h2>
-              <span className="jobs-companies-hint">Moving right · hover to pause</span>
+          <section className="home-featured" aria-labelledby="home-featured-title">
+            <div className="home-featured-head">
+              <h2 className="home-featured-title" id="home-featured-title">
+                <Star size={17} fill="currentColor" aria-hidden="true" />
+                Featured
+              </h2>
+              <a
+                className="home-list-company"
+                href="mailto:jobora2026@gmail.com?subject=List%20my%20company%20on%20Jobora"
+              >
+                <Plus size={15} aria-hidden="true" />
+                List your company here
+              </a>
             </div>
-            <div className="company-marquee">
-              <div className="company-track">
-                {[...companies, ...companies].map((company, index) => (
-                  <div className="company-card" key={`${company.name}-${index}`} aria-hidden={index >= companies.length}>
-                    <CompanyLogo name={company.name} size="sm" />
-                    <span className="company-copy">
-                      <span className="company-name">{company.name}</span>
-                      <span className="company-meta">
-                        {formatNumber(company.count)} {company.count === 1 ? 'open role' : 'open roles'}
-                      </span>
+            <div className="home-featured-track">
+              {companies.map((company) => (
+                <button
+                  type="button"
+                  className="home-feature-card"
+                  key={company.name}
+                  onClick={() => openCompany(company.name)}
+                  aria-label={`See open roles at ${company.name}`}
+                >
+                  <CompanyLogo name={company.name} size="md" />
+                  <span className="home-feature-copy">
+                    <span className="home-feature-name">{company.name}</span>
+                    <span className="home-feature-desc">
+                      {formatNumber(company.count)} {company.count === 1 ? 'open role' : 'open roles'}
                     </span>
-                  </div>
-                ))}
-              </div>
+                  </span>
+                  <span className="home-feature-visit">
+                    Visit <ArrowUpRight size={14} aria-hidden="true" />
+                  </span>
+                </button>
+              ))}
             </div>
           </section>
         )}
+
+        <section className="jobs-cta ui-card home-cta" aria-labelledby="home-cta-title">
+          <span className="jobs-cta-icon" aria-hidden="true">
+            <Lock size={17} />
+          </span>
+          <h2 className="jobs-cta-title" id="home-cta-title">{cta.title}</h2>
+          <p className="jobs-cta-text">{cta.text}</p>
+          <Button
+            variant="primary"
+            size="lg"
+            block
+            iconAfter={<ArrowUpRight size={16} aria-hidden="true" />}
+            onClick={() => {
+              setAskJob(null)
+              setAskOpen(true)
+            }}
+          >
+            {cta.buttonLabel}
+          </Button>
+          <Button
+            variant="secondary"
+            block
+            className="jobs-cta-map"
+            icon={<Globe size={16} aria-hidden="true" />}
+            onClick={() => navigate('/home')}
+          >
+            Open the map
+          </Button>
+          <p className="jobs-cta-note">{cta.note}</p>
+        </section>
 
         {ADS_ENABLED && ADSTERRA_320X50_CODE && (
           <AdsterraBanner
@@ -495,52 +809,61 @@ export default function JobsHomePage() {
           />
         )}
 
-        <section className="jobs-board" aria-labelledby="jobs-board-title">
-          <div className="jobs-board-head">
-            <div>
-              <h2 className="jobs-board-title" id="jobs-board-title">
-                Open roles
-              </h2>
-              <p className="jobs-board-sub">
-                {loading
-                  ? 'Loading roles'
-                  : `${formatNumber(jobs.length)} of ${formatNumber(total)} roles · ${near ? (nearFallback ? 'nearest jobs to you' : `within ${NEAR_ME_RADIUS_KM} km of you, nearest first`) : 'well-known employers first'}`}
-              </p>
-            </div>
-            <div className="jobs-board-actions">
-              <Button variant="secondary" icon={<Globe size={15} aria-hidden="true" />} onClick={() => navigate('/home')}>
-                Map
-              </Button>
+        <section className="jobs-board home-latest" aria-labelledby="jobs-board-title" ref={latestRef}>
+          <div className="home-latest-head">
+            <h2 className="home-latest-title" id="jobs-board-title">
+              Latest jobs
+            </h2>
+            <div className="home-latest-actions">
+              <button
+                type="button"
+                className="home-pill home-pill-sm"
+                onClick={() => navigate('/signup')}
+                title="Get job alerts by email"
+              >
+                <Bell size={15} aria-hidden="true" />
+                Job alert
+              </button>
+              <div className="home-sort-wrap" ref={sortRef}>
+                <button
+                  type="button"
+                  className="home-pill home-pill-sm home-sort-btn"
+                  aria-haspopup="menu"
+                  aria-expanded={sortOpen}
+                  onClick={() => setSortOpen((open) => !open)}
+                >
+                  {sortLabel}
+                  <ChevronDown size={15} aria-hidden="true" />
+                </button>
+                {sortOpen && (
+                  <div className="home-sort-menu" role="menu">
+                    {SORT_OPTIONS.map((option) => (
+                      <button
+                        key={option.key}
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={sort === option.key}
+                        className={`home-sort-item${sort === option.key ? ' is-selected' : ''}`}
+                        onClick={() => {
+                          setSort(option.key)
+                          setSortOpen(false)
+                          setShown(10)
+                        }}
+                      >
+                        {option.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
           </div>
 
-          <div className="jobs-near">
-            <Button
-              variant={near ? 'primary' : 'secondary'}
-              size="sm"
-              className="jobs-near-btn"
-              aria-pressed={Boolean(near)}
-              disabled={nearState === 'locating'}
-              icon={<MapPin size={15} aria-hidden="true" />}
-              onClick={toggleNearMe}
-            >
-              {nearState === 'locating' ? 'Finding your location' : 'Jobs near me'}
-            </Button>
-            {near && (
-              <span className="jobs-near-note">
-                {loading
-                  ? `Finding jobs within ${NEAR_ME_RADIUS_KM} km of you`
-                  : nearFallback && nearestKm !== null
-                    ? `No jobs within ${NEAR_ME_RADIUS_KM} km of you · showing the nearest jobs. Closest is ${formatNumber(Math.round(nearestKm))} km away.`
-                    : `${formatNumber(jobs.length)} ${jobs.length === 1 ? 'job' : 'jobs'} within ${NEAR_ME_RADIUS_KM} km of you`}
-              </span>
-            )}
-            {nearState === 'error' && nearError && (
-              <span className="jobs-near-error" role="alert">
-                {nearError}
-              </span>
-            )}
-          </div>
+          <p className="jobs-board-sub sr-only">
+            {loading
+              ? 'Loading roles'
+              : `${formatNumber(sortedJobs.length)} of ${formatNumber(total)} roles · ${near ? (nearFallback ? 'nearest jobs to you' : `within ${NEAR_ME_RADIUS_KM} km of you, nearest first`) : 'well-known employers first'}`}
+          </p>
 
           {loading && jobs.length === 0 && (
             <div role="status">
@@ -555,7 +878,7 @@ export default function JobsHomePage() {
             </EmptyState>
           )}
 
-          {!loading && !error && jobs.length === 0 && (
+          {!loading && !error && sortedJobs.length === 0 && (
             <EmptyState icon={<SearchX size={20} />}>
               {near
                 ? nearFallback
@@ -565,13 +888,17 @@ export default function JobsHomePage() {
             </EmptyState>
           )}
 
-          <StaggerGroup className="jobs-list">
+          <StaggerGroup className="jobs-list home-jobs-list">
             {visibleJobs.map((job, index) => (
               <Fragment key={job.id}>
                 <StaggerItem index={index}>
                   <JobCard
+                    variant="home"
                     job={job}
-                    action={<ApplyAction job={job} unlocked={Boolean(session)} onRequireAuth={applyFrom} />}
+                    saved={savedIds.has(job.id)}
+                    onToggleSave={toggleSaved}
+                    onHide={hideJob}
+                    action={<ApplyAction job={job} unlocked={Boolean(session)} onRequireAuth={applyFrom} compact />}
                   />
                 </StaggerItem>
                 {index === adAfter - 1 && <SponsoredAd reloadKey={adReloadKey} />}
@@ -579,20 +906,14 @@ export default function JobsHomePage() {
             ))}
           </StaggerGroup>
 
-          {!error && (
-            <JobsBrowseCard jobs={browseJobs.length > 0 ? browseJobs : jobs} />
-          )}
+          {!error && <JobsBrowseCard jobs={browseJobs.length > 0 ? browseJobs : jobs} />}
 
           {jobs.length > shown && (
             <>
-              <div className="jobs-teaser ui-card">
-                more remote and fresh jobs to browse
-              </div>
+              <div className="jobs-teaser ui-card">more remote and fresh jobs to browse</div>
               <div className="jobs-more">
                 <Button onClick={() => setShown((count) => count + 60)}>more jobs</Button>
-                <span className="jobs-more-hint">
-                  {formatNumber(jobs.length - shown)} more below
-                </span>
+                <span className="jobs-more-hint">{formatNumber(sortedJobs.length - shown)} more below</span>
               </div>
             </>
           )}
@@ -618,32 +939,6 @@ export default function JobsHomePage() {
 
         <SiteFooter links={footerLinks} />
       </main>
-
-      {/* The filters stay in reach at the bottom of the list. */}
-      <div className="jobs-filter-dock" ref={dockRef}>
-        {filterOpen && (
-          <ListFilterCard
-            filters={filters}
-            countries={countries}
-            resultCount={jobs.length}
-            onChange={patchFilters}
-            onReset={() => setFilters(EMPTY_FILTERS)}
-            onClose={() => setFilterOpen(false)}
-          />
-        )}
-        <Button
-          variant="primary"
-          size="lg"
-          className={`jobs-filter-fab${activeFilters > 0 ? ' is-active' : ''}`}
-          aria-expanded={filterOpen}
-          aria-controls="jobs-filter-card"
-          icon={<SlidersHorizontal size={16} aria-hidden="true" />}
-          onClick={() => setFilterOpen((open) => !open)}
-        >
-          Filters
-          {activeFilters > 0 && <span className="jobs-filter-fab-count">{activeFilters}</span>}
-        </Button>
-      </div>
 
       {askOpen && <AuthPrompt job={askJob} onClose={() => setAskOpen(false)} />}
     </div>

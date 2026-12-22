@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
-import { ArrowUpRight, Banknote, Clock, Lock, MapPin, Wifi } from 'lucide-react'
+import { ArrowRight, ArrowUpRight, Banknote, Clock, EyeOff, Heart, Lock, MapPin, Wifi } from 'lucide-react'
 import type { Job } from '../../data/jobs'
 import { relativePosted } from '../../lib/filters'
 import Button from './Button'
@@ -33,6 +33,11 @@ export type JobCardProps = {
   className?: string
   /** Extra content under the facts, such as the locked contact block. */
   children?: ReactNode
+  /** The home feed card, with save and hide controls and a slim footer. */
+  variant?: 'default' | 'home'
+  saved?: boolean
+  onToggleSave?: (job: Job) => void
+  onHide?: (job: Job) => void
 }
 
 /**
@@ -49,6 +54,10 @@ export default function JobCard({
   headingLevel = 3,
   className = '',
   children,
+  variant = 'default',
+  saved = false,
+  onToggleSave,
+  onHide,
 }: JobCardProps) {
   const Heading = headingLevel === 2 ? 'h2' : 'h3'
   const reduceMotion = useReducedMotion()
@@ -61,6 +70,83 @@ export default function JobCard({
     (tag) => tag.label !== 'Remote' && tag.label !== job.workArrangement,
   )
   const showMeta = location || remote || Boolean(job.workArrangement)
+
+  if (variant === 'home') {
+    const homeTag =
+      job.role ?? job.employmentType ?? (job.workArrangement && job.workArrangement !== 'Remote' ? job.workArrangement : null)
+    return (
+      <motion.article
+        className={['job-card', 'job-card-home', className].filter(Boolean).join(' ')}
+        whileHover={reduceMotion ? undefined : { y: -2 }}
+        transition={easeOutFast}
+      >
+        <div className="job-card-home-top">
+          <CompanyLogo name={job.company} size={compact ? 'sm' : 'md'} className="job-card-logo" />
+          <div className="job-card-home-heading">
+            <div className="job-card-title-row">
+              <Heading className="job-card-title">{job.title}</Heading>
+              <div className="job-card-home-icons">
+                <button
+                  type="button"
+                  className={`job-icon-btn${saved ? ' is-saved' : ''}`}
+                  aria-label={saved ? `Remove ${job.title} from saved jobs` : `Save ${job.title}`}
+                  aria-pressed={saved}
+                  title={saved ? 'Saved' : 'Save job'}
+                  onClick={() => onToggleSave?.(job)}
+                >
+                  <Heart size={18} aria-hidden="true" fill={saved ? 'currentColor' : 'none'} />
+                </button>
+                <button
+                  type="button"
+                  className="job-icon-btn"
+                  aria-label={`Hide ${job.title}`}
+                  title="Hide job"
+                  onClick={() => onHide?.(job)}
+                >
+                  <EyeOff size={18} aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+            <p className="job-card-company">{job.company}</p>
+          </div>
+        </div>
+
+        <div className="job-card-home-mid">
+          {homeTag && <span className="job-card-home-tag">{homeTag}</span>}
+          {remote && <span className="job-card-home-tag is-remote"><Wifi size={12} aria-hidden="true" /> Remote</span>}
+          {job.hiringNow && (
+            <span className="job-card-home-now">
+              <span className="dot" /> Hiring now
+            </span>
+          )}
+        </div>
+
+        <div className="job-card-home-foot">
+          <div className="job-card-home-info">
+            {location && (
+              <span className={`job-card-location${unmapped ? ' is-unmapped' : ''}`}>
+                <MapPin size={15} aria-hidden="true" />
+                <span>{place || 'Location not published'}</span>
+              </span>
+            )}
+            <span className="job-card-home-time">
+              <Clock size={14} aria-hidden="true" />
+              <span>{relativePosted(job.postedDaysAgo)}</span>
+              {job.salary && (
+                <>
+                  <span className="job-card-home-sep" aria-hidden="true">·</span>
+                  <span className="job-card-home-salary">{job.salary}</span>
+                </>
+              )}
+            </span>
+          </div>
+          {action && <div className="job-card-home-action">{action}</div>}
+        </div>
+
+        {children}
+      </motion.article>
+    )
+  }
 
   return (
     <motion.article
@@ -140,10 +226,13 @@ type ApplyActionProps = {
   /** Apply links open only for a signed-in member. */
   unlocked: boolean
   onRequireAuth?: (job: Job) => void
+  /** Short "Apply" pill for the home feed cards. */
+  compact?: boolean
 }
 
 /** The apply control shared by every card. */
-export function ApplyAction({ job, unlocked, onRequireAuth }: ApplyActionProps) {
+export function ApplyAction({ job, unlocked, onRequireAuth, compact = false }: ApplyActionProps) {
+  const icon = compact ? <ArrowRight size={15} aria-hidden="true" /> : <ArrowUpRight size={15} aria-hidden="true" />
   if (unlocked) {
     return (
       <Button
@@ -151,9 +240,9 @@ export function ApplyAction({ job, unlocked, onRequireAuth }: ApplyActionProps) 
         target="_blank"
         rel="noreferrer"
         variant="primary"
-        iconAfter={<ArrowUpRight size={15} aria-hidden="true" />}
+        iconAfter={icon}
       >
-        Apply now
+        {compact ? 'Apply' : 'Apply now'}
       </Button>
     )
   }
@@ -161,11 +250,12 @@ export function ApplyAction({ job, unlocked, onRequireAuth }: ApplyActionProps) 
   return (
     <Button
       variant="primary"
-      icon={<Lock size={14} aria-hidden="true" />}
+      icon={compact ? undefined : <Lock size={14} aria-hidden="true" />}
+      iconAfter={compact ? icon : undefined}
       onClick={() => onRequireAuth?.(job)}
       aria-label={`Unlock the apply link for ${job.title}`}
     >
-      Unlock to apply
+      {compact ? 'Apply' : 'Unlock to apply'}
     </Button>
   )
 }

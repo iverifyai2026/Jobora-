@@ -1,8 +1,9 @@
 import { useEffect } from 'react'
-import { X } from 'lucide-react'
+import { MapPin, X } from 'lucide-react'
 import { EMPLOYMENT_TYPE_OPTIONS, ROLE_OPTIONS, WORK_TYPE_OPTIONS } from '../data/jobs'
 import { formatNumber, isFiltering } from '../lib/filters'
 import type { Filters } from '../lib/filters'
+import { NEAR_ME_RADIUS_KM } from '../lib/nearMe'
 import { Dropdown } from './FilterBar'
 import { Button, Chip } from './ui'
 
@@ -13,6 +14,10 @@ type Props = {
   onChange: (patch: Partial<Filters>) => void
   onReset: () => void
   onClose: () => void
+  /** Near-me filter, shown only on the home list. */
+  nearActive?: boolean
+  nearBusy?: boolean
+  onToggleNear?: () => void
 }
 
 /**
@@ -28,6 +33,9 @@ export default function ListFilterCard({
   onChange,
   onReset,
   onClose,
+  nearActive = false,
+  nearBusy = false,
+  onToggleNear,
 }: Props) {
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -53,6 +61,17 @@ export default function ListFilterCard({
         >
           Hiring now
         </Chip>
+
+        {onToggleNear && (
+          <Chip
+            onClick={onToggleNear}
+            active={nearActive}
+            pressed={nearActive}
+            icon={<MapPin size={13} aria-hidden="true" />}
+          >
+            {nearBusy ? 'Finding your location' : `Near me · ${NEAR_ME_RADIUS_KM} km`}
+          </Chip>
+        )}
 
         <Dropdown
           label="Role"

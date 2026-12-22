@@ -17,8 +17,13 @@ const LEGAL_PAGES = [
   { path: '/terms', label: 'Terms of service', icon: PenLine },
 ] as const
 
+type Props = {
+  /** Show the label beside the icon, as a dark pill button. */
+  withLabel?: boolean
+}
+
 /** Menu button in the top right that opens the site pages. */
-export default function SiteMenu() {
+export default function SiteMenu({ withLabel = false }: Props) {
   const { navigate } = useRouter()
   const [open, setOpen] = useState(false)
   const wrapRef = useRef<HTMLDivElement>(null)
@@ -44,14 +49,16 @@ export default function SiteMenu() {
       <Button
         variant="secondary"
         size="sm"
-        className={`menu-btn${open ? ' is-open' : ''}`}
+        className={`menu-btn${withLabel ? ' menu-btn--pill' : ''}${open ? ' is-open' : ''}`}
         onClick={() => setOpen((prev) => !prev)}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label="Open site menu"
         title="Menu"
         icon={open ? <X size={18} /> : <Menu size={18} />}
-      />
+      >
+        {withLabel ? 'Menu' : undefined}
+      </Button>
 
       {open && (
         <div className="site-menu" role="menu">
