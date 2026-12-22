@@ -3,6 +3,7 @@ import type { Env } from './supabase'
 import { handleJobs } from './jobsApi'
 import { describeClientFailure, inspectConfig, rpc } from './supabase'
 import { runFreehireCloseSync, runFreehireSync } from './freehire'
+import { readJobDataStatus, runJobDataSync } from './jobdata'
 import { handleBlogPost } from './blogPage'
 import { handleCityPage } from './cityPage'
 import { handleFilterPage } from './filterPage'
@@ -153,6 +154,50 @@ export default {
       }
     }
 
+    if (url.pathname === '/api/jobdata-sync') {
+      const secret = (env.JOBORA_JOB_DATA_SYNC_SECRET ?? '').trim()
+      if (!secret) {
+        return Response.json(
+          { error: 'jobdata sync is disabled: JOBORA_JOB_DATA_SYNC_SECRET is not configured' },
+          { status: 503 },
+        )
+      }
+      const auth = request.headers.get('authorization') ?? ''
+      if (auth !== `Bearer ${secret}`) return new Response('Unauthorized', { status: 401 })
+
+      if (request.method === 'GET') {
+        try {
+          return Response.json(await readJobDataStatus(env), { headers: { 'cache-control': 'no-store' } })
+        } catch (error) {
+          console.error('[jobora-jobdata] status failed', error instanceof Error ? error.message : 'unknown error')
+          return Response.json({ error: 'status failed' }, { status: 500 })
+        }
+      }
+
+      if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 })
+      const modeParam = url.searchParams.get('mode')
+      const mode = modeParam === 'backfill' ? 'backfill' : 'daily'
+      const numberParam = (name: string): number | undefined => {
+        const value = Number(url.searchParams.get(name) ?? '')
+        return Number.isFinite(value) && value > 0 ? Math.floor(value) : undefined
+      }
+      try {
+        const report = await runJobDataSync(env, {
+          mode,
+          budget: numberParam('budget'),
+          maxPages: numberParam('pages'),
+          pageSize: numberParam('pageSize'),
+        })
+        return Response.json(report, { headers: { 'cache-control': 'no-store' } })
+      } catch (error) {
+        console.error('[jobora-jobdata] manual sync failed', error instanceof Error ? error.message : 'unknown error')
+        return Response.json(
+          { error: 'jobdata sync failed', reason: error instanceof Error ? error.message : 'unknown error' },
+          { status: 500 },
+        )
+      }
+    }
+
     // No known API route matched. Answer as JSON so a typo or a trailing slash
     // under /api/ can never fall through to the SPA fallback and hand the
     // frontend index.html with a 200 status.
@@ -234,6 +279,16 @@ export default {
         console.log('[jobora-freehire-close]', JSON.stringify(report))
       }).catch((error) => {
         console.error('[jobora-freehire-close] failed', error instanceof Error ? error.message : 'unknown error')
+      }),
+    )
+
+    // The third feed: newest salary-bearing roles first, then remote roles,
+    // capped at the day's top-up once the 100,000 backfill has finished.
+    ctx.waitUntil(
+      runJobDataSync(env, { mode: 'daily', maxPages: 1 }).then((report) => {
+        console.log('[jobora-jobdata]', JSON.stringify(report))
+      }).catch((error) => {
+        console.error('[jobora-jobdata] failed', error instanceof Error ? error.message : 'unknown error')
       }),
     )
   },
