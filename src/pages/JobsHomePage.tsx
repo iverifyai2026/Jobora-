@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowUpRight, Globe, Lock, MapPin, SearchX, SlidersHorizontal, TriangleAlert } from 'lucide-react'
 import AuthPrompt from '../components/AuthPrompt'
+import FaqSection from '../components/FaqSection'
 import JobsBrowseCard from '../components/JobsBrowseCard'
 import ListFilterCard from '../components/ListFilterCard'
 import SiteFooter from '../components/SiteFooter'
@@ -548,7 +549,7 @@ export default function JobsHomePage() {
               {near
                 ? nearFallback
                   ? 'No jobs with a location were found. Turn off Jobs near me to see every role.'
-                  : `No jobs within ${NEAR_ME_RADIUS_KM} km of you. Turn off Jobs near me to see every role.`
+                  : `No jobs within ${NEAR_ME_RADIUS_KM} km of you. Turn off Jobs near me to see every role.`}
                 : 'No roles match this search. Clear the search to see more.'}
             </EmptyState>
           )}
@@ -591,6 +592,8 @@ export default function JobsHomePage() {
               : 'Demonstration roles — the Jobora database is not connected.'}
           </p>
         </section>
+
+        <FaqSection />
 
         <SiteFooter links={footerLinks} />
       </main>
