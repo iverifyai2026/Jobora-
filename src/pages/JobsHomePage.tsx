@@ -734,7 +734,7 @@ export default function JobsHomePage() {
             <div className="home-featured-head">
               <h2 className="home-featured-title" id="home-featured-title">
                 <Star size={17} fill="currentColor" aria-hidden="true" />
-                Featured
+                Opportunities from your dream companies
               </h2>
               <a
                 className="home-list-company"
@@ -745,13 +745,14 @@ export default function JobsHomePage() {
               </a>
             </div>
             <div className="home-featured-track">
-              {companies.map((company) => (
+              {[...companies, ...companies].map((company, index) => (
                 <button
                   type="button"
                   className="home-feature-card"
-                  key={company.name}
+                  key={`${company.name}-${index}`}
                   onClick={() => openCompany(company.name)}
                   aria-label={`See open roles at ${company.name}`}
+                  aria-hidden={index >= companies.length}
                 >
                   <CompanyLogo name={company.name} size="md" />
                   <span className="home-feature-copy">

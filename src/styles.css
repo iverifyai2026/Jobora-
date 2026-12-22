@@ -7700,18 +7700,18 @@ button {
   --text-soft: #4d463f;
   --muted: #807970;
   --dim: #999188;
-  --accent: #df5a23;
-  --accent-strong: #c94a17;
+  --accent: #4a9d5f;
+  --accent-strong: #3d8550;
   --accent-ink: #ffffff;
-  --accent-text: #d5531e;
-  --accent-text-dim: #b84c1f;
-  --accent-hover: #e96a36;
-  --accent-soft: #fbe9df;
-  --accent-border: #efc8b5;
-  --accent-border-soft: #f3d9cb;
-  --accent-ring: rgba(223, 90, 35, 0.15);
-  --accent-glow: rgba(223, 90, 35, 0.16);
-  --accent-soft-text: #b84a1f;
+  --accent-text: #2e6b3a;
+  --accent-text-dim: #3d7a48;
+  --accent-hover: #5aad6f;
+  --accent-soft: #e6f2e9;
+  --accent-border: #b8d8be;
+  --accent-border-soft: #cfe5d3;
+  --accent-ring: rgba(74, 157, 95, 0.15);
+  --accent-glow: rgba(74, 157, 95, 0.16);
+  --accent-soft-text: #2e6b3a;
   --bar-bg: rgba(248, 245, 239, 0.94);
   --filterbar-bg: #f8f5ef;
   --field-bg: #ffffff;
@@ -7749,18 +7749,18 @@ button {
   --text-soft: #d8cec2;
   --muted: #a99f93;
   --dim: #8e8378;
-  --accent: #e9662f;
-  --accent-strong: #d5531e;
+  --accent: #5aad6f;
+  --accent-strong: #4a9d5f;
   --accent-ink: #ffffff;
-  --accent-text: #f17a45;
-  --accent-text-dim: #e68a5f;
-  --accent-hover: #f07d49;
-  --accent-soft: #352018;
-  --accent-border: #6a3d2a;
-  --accent-border-soft: #4b2e22;
-  --accent-ring: rgba(233, 102, 47, 0.22);
-  --accent-glow: rgba(233, 102, 47, 0.2);
-  --accent-soft-text: #f4a27d;
+  --accent-text: #7cc48a;
+  --accent-text-dim: #6ab87a;
+  --accent-hover: #6bc07f;
+  --accent-soft: #1f3324;
+  --accent-border: #3a5e42;
+  --accent-border-soft: #2e4a35;
+  --accent-ring: rgba(90, 173, 111, 0.22);
+  --accent-glow: rgba(90, 173, 111, 0.2);
+  --accent-soft-text: #9ed9aa;
   --bar-bg: rgba(18, 16, 14, 0.94);
   --filterbar-bg: #12100e;
   --field-bg: #1d1814;
@@ -8283,12 +8283,18 @@ button {
 .home-featured-track {
   display: flex;
   gap: 12px;
-  width: calc(100% + 4px);
+  width: max-content;
   margin: 0 -2px;
   padding: 2px 2px 10px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  -ms-overflow-style: none;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent);
+  animation: company-right 50s linear infinite;
+}
+
+.home-featured:hover .home-featured-track,
+.home-featured:focus-within .home-featured-track {
+  animation-play-state: paused;
 }
 
 .home-feature-card {
