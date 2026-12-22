@@ -21,11 +21,7 @@ export type Env = {
   HEADCOUNTLABS_API_KEY: string
   /** Second job feed, used for remote and startup roles. */
   FREEHIRE_API_KEY?: string
-  /** Third job feed: jobdataapi.com API key. */
-  JOB_DATA?: string
   JOBORA_SYNC_SECRET?: string
-  /** Bearer token for POST/GET /api/jobdata-sync. */
-  JOBORA_JOB_DATA_SYNC_SECRET?: string
   JOBORA_SYNC_MAX_RECORDS?: string
   /** Optional override for the weekly record policy (default 20,000). */
   JOBORA_SYNC_WEEKLY_RECORDS?: string
