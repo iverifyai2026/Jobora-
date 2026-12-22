@@ -2,6 +2,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowUpRight, Globe, Lock, MapPin, SearchX, SlidersHorizontal, TriangleAlert } from 'lucide-react'
 import AdsterraBanner, { ADS_ENABLED, ADSTERRA_300X250_CODE, ADSTERRA_320X50_CODE } from '../components/AdsterraBanner'
 import AuthPrompt from '../components/AuthPrompt'
+import FaqSection from '../components/FaqSection'
 import JobsBrowseCard from '../components/JobsBrowseCard'
 import ListFilterCard from '../components/ListFilterCard'
 import SiteFooter from '../components/SiteFooter'
@@ -612,6 +613,8 @@ export default function JobsHomePage() {
             className="jobs-list-ad"
           />
         )}
+
+        <FaqSection />
 
         <SiteFooter links={footerLinks} />
       </main>
