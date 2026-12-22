@@ -145,6 +145,7 @@ export type JobDataReport = {
   targetReached: boolean
   stoppedReason: string
   streams: Record<string, number>
+  errors: Record<string, string>
 }
 
 export type JobDataPlanOptions = {
@@ -333,6 +334,7 @@ export async function runJobDataPlan(options: JobDataPlanOptions): Promise<JobDa
     targetReached: options.mode === 'backfill' ? state.backfillInserted >= backfillTarget : false,
     stoppedReason: 'target-reached',
     streams: {},
+    errors: {},
   }
 
   if (remaining <= 0) {
@@ -371,6 +373,7 @@ export async function runJobDataPlan(options: JobDataPlanOptions): Promise<JobDa
         // stream and keep the others so the feed still fills.
         if (error instanceof JobDataApiError && error.status >= 400 && error.status < 500 && page === 1) {
           report.streams[stream.name] = -1
+          report.errors[stream.name] = error.message
           break
         }
         throw error
@@ -436,7 +439,7 @@ export async function runJobDataPlan(options: JobDataPlanOptions): Promise<JobDa
   } else if (finishedAllStreams && pagesRead > 0) {
     stoppedReason = 'caught-up'
   } else if (pagesRead === 0) {
-    stoppedReason = 'nothing-fetched'
+    stoppedReason = Object.keys(report.errors).length > 0 ? 'all-streams-error' : 'nothing-fetched'
   } else {
     stoppedReason = 'page-limit-reached'
   }
