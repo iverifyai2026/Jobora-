@@ -95,8 +95,17 @@ export type JobDataSyncOptions = {
 
 export type JobDataSyncResult = JobDataReport | { mode: JobDataMode; stoppedReason: string; alreadyRunning: true }
 
+/** Accept a raw key, or one pasted with quotes or an auth prefix. */
+function apiKeyValue(env: Env): string {
+  let key = (env.JOB_DATA ?? '').trim()
+  key = key.replace(/^["']|["']$/g, '').trim()
+  key = key.replace(/^(?:Authorization:\s*)?Api-Key\s+/i, '').trim()
+  key = key.replace(/^Bearer\s+/i, '').trim()
+  return key
+}
+
 export async function runJobDataSync(env: Env, options: JobDataSyncOptions = {}): Promise<JobDataSyncResult> {
-  const apiKey = (env.JOB_DATA ?? '').trim()
+  const apiKey = apiKeyValue(env)
   if (!apiKey) throw new Error('JOB_DATA is not configured')
 
   const mode = options.mode ?? 'daily'
@@ -145,9 +154,19 @@ export async function runJobDataSync(env: Env, options: JobDataSyncOptions = {})
 export async function readJobDataStatus(env: Env): Promise<Record<string, unknown>> {
   const day = new Date().toISOString().slice(0, 10)
   const state = await rpc<Record<string, unknown>>(env, 'jobora_api_jobdata_read', { p_day: day })
+  const raw = (env.JOB_DATA ?? '').trim()
+  const key = apiKeyValue(env)
   return {
     ...state,
     dailyLimit: JOBDATA_DAILY_LIMIT,
-    configured: Boolean((env.JOB_DATA ?? '').trim()),
+    configured: Boolean(key),
+    // Shape of the configured value only; the value itself is never returned.
+    keyInfo: {
+      length: raw.length,
+      isUrl: /^https?:\/\//i.test(raw),
+      quoted: /^["']/.test(raw),
+      hasWhitespace: /\s/.test(raw),
+      hasAuthPrefix: /^(?:Authorization:\s*)?(?:Api-Key|Bearer)\s+/i.test(raw),
+    },
   }
 }
