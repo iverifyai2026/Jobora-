@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Globe, List, TriangleAlert } from 'lucide-react'
-import AdsterraBanner, { ADSTERRA_300X250_CODE } from './components/AdsterraBanner'
+import AdsterraBanner, { ADS_ENABLED, ADSTERRA_300X250_CODE } from './components/AdsterraBanner'
 import CityJobsPanel from './components/CityJobsPanel'
 import FilterBar from './components/FilterBar'
 import JobListView from './components/JobListView'
@@ -67,6 +67,7 @@ export default function MapScreen() {
   // The map ad docks under the map, so it never sits over a pin or a control.
   // It stays closed for the rest of the session once it was shown.
   const [mapAdOpen, setMapAdOpen] = useState(() => {
+    if (!ADS_ENABLED) return false
     if (typeof window !== 'undefined' && window.innerHeight <= 560) return false
     try {
       return sessionStorage.getItem(MAP_AD_SESSION_KEY) !== '1'
@@ -385,7 +386,7 @@ export default function MapScreen() {
         )}
       </div>
 
-      {mapAdOpen && !listOpen && (
+      {ADS_ENABLED && mapAdOpen && !listOpen && (
         <div className="map-ad-dock">
           <AdsterraBanner
             code={ADSTERRA_300X250_CODE}

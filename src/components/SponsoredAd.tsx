@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { ADS_ENABLED } from './AdsterraBanner'
 import Chip from './ui/Chip'
 
 const AD_SRC = 'https://bauval.org/21/4cd1997988278d224b6b33616e6b4e6c'
@@ -19,7 +20,7 @@ export default function SponsoredAd({ reloadKey }: Props) {
 
   useEffect(() => {
     const slot = slotRef.current
-    if (!slot) return
+    if (!ADS_ENABLED || !slot) return
 
     slot.innerHTML = ''
     document.querySelectorAll(`script[src="${AD_SRC}"]`).forEach((node) => node.remove())
@@ -36,6 +37,8 @@ export default function SponsoredAd({ reloadKey }: Props) {
       slot.innerHTML = ''
     }
   }, [reloadKey])
+
+  if (!ADS_ENABLED) return null
 
   return (
     <aside className="job-card job-ad" aria-label="Sponsored">

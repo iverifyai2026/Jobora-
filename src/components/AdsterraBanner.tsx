@@ -18,6 +18,12 @@ export const ADSTERRA_300X250_CODE = `<script>
 <script data-cfasync="false" src="https://bauval.org/22/b4983dd369edaa943c446746b39ab489"></script>`
 
 /**
+ * One switch for every ad slot on the site. Set it to true to show the ads
+ * again. While it is false, no ad script loads and no ad card renders.
+ */
+export const ADS_ENABLED = false
+
+/**
  * The request had only the 300x250 code. Paste the 320x50 code here and the
  * slot under the company marquee starts to show it.
  */
@@ -47,6 +53,7 @@ export default function AdsterraBanner({
   className = '',
   onClose,
 }: Props) {
+  if (!ADS_ENABLED) return null
   return (
     <aside
       className={`ad-card ad-card--${width}x${height}${className ? ` ${className}` : ''}`}

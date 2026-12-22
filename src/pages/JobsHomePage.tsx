@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowUpRight, Globe, Lock, MapPin, SearchX, SlidersHorizontal, TriangleAlert } from 'lucide-react'
-import AdsterraBanner, { ADSTERRA_300X250_CODE, ADSTERRA_320X50_CODE } from '../components/AdsterraBanner'
+import AdsterraBanner, { ADS_ENABLED, ADSTERRA_300X250_CODE, ADSTERRA_320X50_CODE } from '../components/AdsterraBanner'
 import AuthPrompt from '../components/AuthPrompt'
 import JobsBrowseCard from '../components/JobsBrowseCard'
 import ListFilterCard from '../components/ListFilterCard'
@@ -484,7 +484,7 @@ export default function JobsHomePage() {
           </section>
         )}
 
-        {ADSTERRA_320X50_CODE && (
+        {ADS_ENABLED && ADSTERRA_320X50_CODE && (
           <AdsterraBanner
             code={ADSTERRA_320X50_CODE}
             width={320}
@@ -603,13 +603,15 @@ export default function JobsHomePage() {
           </p>
         </section>
 
-        <AdsterraBanner
-          code={ADSTERRA_300X250_CODE}
-          width={300}
-          height={250}
-          reloadKey={adReloadKey}
-          className="jobs-list-ad"
-        />
+        {ADS_ENABLED && (
+          <AdsterraBanner
+            code={ADSTERRA_300X250_CODE}
+            width={300}
+            height={250}
+            reloadKey={adReloadKey}
+            className="jobs-list-ad"
+          />
+        )}
 
         <SiteFooter links={footerLinks} />
       </main>
