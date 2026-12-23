@@ -6,6 +6,8 @@ import { Button, Modal } from './ui'
 type Props = {
   /** The role the visitor wanted to apply to, when there is one. */
   job: Job | null
+  /** Use the dark home palette. */
+  dark?: boolean
   onClose: () => void
 }
 
@@ -14,11 +16,16 @@ type Props = {
  * apply link a visitor clicks before signing up. Sign-up and sign-in both send
  * the visitor back with the saved role, so the link is one click away.
  */
-export default function AuthPrompt({ job, onClose }: Props) {
+export default function AuthPrompt({ job, dark = false, onClose }: Props) {
   const { navigate } = useRouter()
 
   return (
-    <Modal onClose={onClose} labelledBy="auth-prompt-title" size="md" className="auth-prompt-modal">
+    <Modal
+      onClose={onClose}
+      labelledBy="auth-prompt-title"
+      size="md"
+      className={`auth-prompt-modal${dark ? ' is-dark' : ''}`}
+    >
       <span className="auth-prompt-badge" aria-hidden="true">
         <Lock size={18} />
       </span>

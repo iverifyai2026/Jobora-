@@ -7708,7 +7708,8 @@ button {
    Scoped to .home-v2 so the map and the public pages keep their own look.
    ========================================================================== */
 
-.jobs-page.home-v2 {
+.jobs-page.home-v2,
+.auth-prompt-modal {
   color-scheme: light;
   --bg: #f7f3ec;
   --surface: #ffffff;
@@ -7757,7 +7758,8 @@ button {
   font-family: var(--font-sans);
 }
 
-.jobs-page.home-v2.is-dark {
+.jobs-page.home-v2.is-dark,
+.auth-prompt-modal.is-dark {
   color-scheme: dark;
   --bg: #12100e;
   --surface: #191512;
@@ -7802,6 +7804,12 @@ button {
   --btn-dark-bg: #f5efe7;
   --btn-dark-text: #14110e;
   background: var(--bg);
+}
+
+/* The account card is portaled to body, so it takes the home palette itself. */
+.ui-modal.auth-prompt-modal {
+  background: var(--panel-bg);
+  color: var(--text);
 }
 
 /* Header */
@@ -8258,6 +8266,7 @@ button {
 
 .home-featured {
   margin-top: 28px;
+  overflow: hidden;
 }
 
 .home-featured-head {

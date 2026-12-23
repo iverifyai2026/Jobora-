@@ -956,7 +956,7 @@ export default function JobsHomePage() {
         <SiteFooter links={footerLinks} />
       </main>
 
-      {askOpen && <AuthPrompt job={askJob} onClose={() => setAskOpen(false)} />}
+      {askOpen && <AuthPrompt job={askJob} dark={darkMode} onClose={() => setAskOpen(false)} />}
     </div>
   )
 }
