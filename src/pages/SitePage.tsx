@@ -103,6 +103,9 @@ export default function SitePage({ slug }: { slug: Slug }) {
                   navigate(articlePath(article.id))
                 }}
               >
+                {article.image_url && (
+                  <img className="site-article-thumb" src={article.image_url} alt="" loading="lazy" />
+                )}
                 <p className="site-article-date">
                   <CalendarDays size={13} aria-hidden="true" />
                   {articleDate(article.created_at)}
@@ -137,6 +140,7 @@ export default function SitePage({ slug }: { slug: Slug }) {
                   )}
                 </p>
                 <h2 className="site-article-title">{article.title}</h2>
+                {article.image_url && <img className="site-article-hero" src={article.image_url} alt={article.title} />}
                 {article.summary && <p className="site-article-summary">{article.summary}</p>}
                 <ArticleBody body={article.body} />
               </article>

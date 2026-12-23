@@ -114,6 +114,9 @@ export default function BlogPostPage({ id }: { id: string }) {
               </p>
               {article.summary && <p className="site-page-intro">{article.summary}</p>}
             </header>
+            {article.image_url && (
+              <img className="site-article-hero" src={article.image_url} alt={article.title} />
+            )}
             <ArticleBody
               body={article.body}
               ad={

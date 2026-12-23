@@ -13,6 +13,7 @@ export type PublicArticle = {
   id: string
   title: string
   summary: string | null
+  image_url: string | null
   body: string
   created_at: string
   updated_at: string
@@ -89,6 +90,7 @@ function toArticle(row: Record<string, unknown>): PublicArticle | null {
   if (!summary) return null
   return {
     ...summary,
+    image_url: text(row.image_url) || null,
     body: text(row.body),
     created_at: text(row.created_at),
   }
@@ -99,7 +101,7 @@ export async function fetchPublishedArticle(env: Env, id: string): Promise<Publi
   if (!ARTICLE_ID.test(id)) return null
   const rows = await restRows(
     env,
-    `id=eq.${encodeURIComponent(id)}&published=eq.true&select=id,title,summary,body,created_at,updated_at&limit=1`,
+    `id=eq.${encodeURIComponent(id)}&published=eq.true&select=id,title,summary,image_url,body,created_at,updated_at&limit=1`,
   )
   const article = rows.map(toArticle).find((entry): entry is PublicArticle => Boolean(entry))
   return article ?? null

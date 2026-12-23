@@ -36,6 +36,7 @@ function publishedDate(value: string): string {
 function bodyHtml(article: {
   title: string
   summary: string | null
+  image_url: string | null
   body: string
   created_at: string
 }): string {
@@ -52,6 +53,7 @@ function bodyHtml(article: {
     <h1 style="margin:0 0 12px;font-size:32px;line-height:1.15;letter-spacing:-0.02em">${escapeHtml(article.title)}</h1>
     ${date ? `<p style="margin:0 0 22px;color:#8f958a;font-size:13px">${escapeHtml(date)}</p>` : ''}
     ${article.summary ? `<p style="margin:0 0 22px;font-size:17px;line-height:1.6;color:#c8cec3">${escapeHtml(article.summary)}</p>` : ''}
+    ${article.image_url ? `<img src="${escapeHtml(article.image_url)}" alt="${escapeHtml(article.title)}" style="display:block;width:100%;height:auto;margin:0 0 24px;border-radius:12px" />` : ''}
     <div style="font-size:16px;line-height:1.65;color:#c8cec3">${articleBodyHtml(article.body)}</div>
     <p style="margin:30px 0 0"><a href="/home" style="display:inline-block;background:#c6ff3f;color:#050505;font-weight:600;text-decoration:none;padding:12px 20px;border-radius:999px">Open the job map</a></p>
     ${siteFooterHtml()}
@@ -85,6 +87,7 @@ export async function handleBlogPost(request: Request, env: Env): Promise<Respon
     description: metaDescription,
     datePublished: article.created_at || undefined,
     dateModified: article.updated_at || article.created_at || undefined,
+    image: article.image_url || undefined,
     inLanguage: 'en',
     mainEntityOfPage: `${SITE_ORIGIN}${canonicalPath}`,
     author: { '@type': 'Organization', name: 'Jobora', url: `${SITE_ORIGIN}/home` },

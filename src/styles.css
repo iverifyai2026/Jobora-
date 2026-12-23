@@ -2978,6 +2978,23 @@ button {
   color: var(--text-soft);
 }
 
+/* Cover image: a thumbnail above the title in lists, the hero below the
+   title on the post page. */
+.site-article-thumb,
+.site-article-hero {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  background: var(--panel-bg-2);
+}
+
+.site-article-hero {
+  max-height: 460px;
+  border-radius: var(--radius-md, var(--radius-card));
+}
+
 .site-article-body {
   display: flex;
   flex-direction: column;
@@ -3157,6 +3174,63 @@ button {
   border-color: var(--accent-border);
   background: var(--accent-soft);
   color: var(--accent-text);
+}
+
+.admin-image-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.admin-image-label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.admin-image-pick {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  font-size: 12.5px;
+  color: var(--text-soft);
+}
+
+.admin-image-pick input[type='file'] {
+  max-width: 100%;
+  font: inherit;
+  color: var(--text-soft);
+}
+
+.admin-image-note {
+  color: var(--muted);
+}
+
+.admin-image-hint {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.admin-image-preview {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border: 1px solid var(--panel-border);
+  border-radius: var(--radius-sm);
+  background: var(--panel-bg-2);
+}
+
+.admin-image-preview img {
+  display: block;
+  width: min(100%, 280px);
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
 }
 
 .admin-check {
