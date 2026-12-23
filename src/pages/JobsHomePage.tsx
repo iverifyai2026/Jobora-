@@ -8,13 +8,11 @@ import {
   Globe,
   Lock,
   MapPin,
-  Moon,
   Plus,
   Search,
   SearchX,
   SlidersHorizontal,
   Star,
-  Sun,
   TriangleAlert,
   X,
 } from 'lucide-react'
@@ -48,6 +46,7 @@ import { NEAR_ME_RADIUS_KM, distanceKm, getVisitorPosition, isNearJob, nearMeBou
 import type { NearPoint } from '../lib/nearMe'
 import { savePendingJob } from '../lib/pendingJob'
 import { useRouter } from '../lib/router'
+import { useDayNightTheme } from '../lib/theme'
 import { DEFAULT_CTA, DEFAULT_FOOTER_LINKS, DEFAULT_HERO, getFooterLinks, getHomepageCta, getHomepageHero } from '../lib/siteContent'
 import type { FooterLink, HomepageCta, HomepageHero } from '../lib/siteContent'
 
@@ -249,8 +248,9 @@ export default function JobsHomePage() {
   const [hero, setHero] = useState<HomepageHero>(DEFAULT_HERO)
   const [cta, setCta] = useState<HomepageCta>(DEFAULT_CTA)
   const [footerLinks, setFooterLinks] = useState<FooterLink[]>(DEFAULT_FOOTER_LINKS)
-  // Home page controls: warm light theme by default, quick filters and sorting.
-  const [darkMode, setDarkMode] = useState(false)
+  // Follow the visitor's local clock: light during the day, dark at night.
+  const theme = useDayNightTheme()
+  const darkMode = theme === 'dark'
   const [recentOnly, setRecentOnly] = useState(false)
   const [sort, setSort] = useState<SortKey>('newest')
   const [sortOpen, setSortOpen] = useState(false)
@@ -553,15 +553,6 @@ export default function JobsHomePage() {
             jobora
           </a>
           <div className="home-header-actions">
-            <button
-              type="button"
-              className="home-theme-btn"
-              onClick={() => setDarkMode((value) => !value)}
-              aria-label={darkMode ? 'Switch to light theme' : 'Switch to dark theme'}
-              title={darkMode ? 'Light theme' : 'Dark theme'}
-            >
-              {darkMode ? <Moon size={19} aria-hidden="true" /> : <Sun size={19} aria-hidden="true" />}
-            </button>
             <AccountMenu minimal />
             <SiteMenu withLabel />
           </div>
