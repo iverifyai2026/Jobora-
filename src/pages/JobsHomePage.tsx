@@ -654,6 +654,20 @@ export default function JobsHomePage() {
             )}
           </div>
 
+          <button
+            type="button"
+            className={`home-near-btn${near ? ' is-on' : ''}`}
+            aria-pressed={Boolean(near)}
+            disabled={nearState === 'locating'}
+            onClick={() => {
+              setShown(10)
+              toggleNearMe()
+            }}
+          >
+            <MapPin size={18} aria-hidden="true" />
+            {nearState === 'locating' ? 'Finding your location' : 'Jobs near me'}
+          </button>
+
           <div className="home-quick-filters">
             <div className="home-filter-anchor" ref={dockRef}>
               <button
@@ -706,20 +720,6 @@ export default function JobsHomePage() {
               }}
             >
               Last 24h
-            </button>
-
-            <button
-              type="button"
-              className={`home-pill${near ? ' is-on' : ''}`}
-              aria-pressed={Boolean(near)}
-              disabled={nearState === 'locating'}
-              onClick={() => {
-                setShown(10)
-                toggleNearMe()
-              }}
-            >
-              <MapPin size={15} aria-hidden="true" />
-              {nearState === 'locating' ? 'Finding your location' : 'Jobs near me'}
             </button>
 
           </div>
