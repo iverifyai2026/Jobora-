@@ -18,7 +18,7 @@ export default function AuthPrompt({ job, onClose }: Props) {
   const { navigate } = useRouter()
 
   return (
-    <Modal onClose={onClose} labelledBy="auth-prompt-title" size="sm">
+    <Modal onClose={onClose} labelledBy="auth-prompt-title" size="md" className="auth-prompt-modal">
       <span className="auth-prompt-badge" aria-hidden="true">
         <Lock size={18} />
       </span>

@@ -4302,6 +4302,25 @@ button {
   color: var(--dim);
 }
 
+/* The account card favours the screen it opens on: full width on a phone,
+   a comfortable centred card on a tablet or desktop. */
+.ui-modal.auth-prompt-modal {
+  width: min(92vw, 460px);
+}
+
+@media (max-width: 720px) {
+  .ui-modal.auth-prompt-modal {
+    width: 100%;
+    max-height: 92dvh;
+  }
+}
+
+@media (min-width: 1024px) {
+  .ui-modal.auth-prompt-modal {
+    width: 480px;
+  }
+}
+
 /* Teaser card shown after the first ten roles. */
 .jobs-teaser,
 .job-list-teaser {
