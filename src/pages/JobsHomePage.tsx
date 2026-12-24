@@ -27,6 +27,7 @@ import SiteMenu from '../components/SiteMenu'
 import SponsoredAd from '../components/SponsoredAd'
 import {
   ApplyAction,
+  BrandMark,
   Button,
   CompanyLogo,
   EmptyState,
@@ -550,7 +551,10 @@ export default function JobsHomePage() {
       <header className="home-header">
         <div className="home-header-inner">
           <a className="home-brand" href="/" aria-label="Jobora home">
-            jobora
+            <span className="brand-mark home-brand-mark" aria-hidden="true">
+              <BrandMark />
+            </span>
+            <span className="home-brand-name">jobora</span>
           </a>
           <div className="home-header-actions">
             <AccountMenu minimal />

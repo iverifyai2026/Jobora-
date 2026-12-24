@@ -7910,6 +7910,9 @@ button {
 }
 
 .home-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
   color: var(--text);
   font-family: var(--font-sans);
   font-size: 24px;
@@ -7917,6 +7920,11 @@ button {
   letter-spacing: -0.045em;
   line-height: 1;
   text-decoration: none;
+}
+
+.home-brand-mark {
+  width: 34px;
+  height: 34px;
 }
 
 .home-brand:hover {
@@ -8894,7 +8902,13 @@ button {
   }
 
   .home-brand {
+    gap: 12px;
     font-size: 27px;
+  }
+
+  .home-brand-mark {
+    width: 38px;
+    height: 38px;
   }
 
   .home-header-actions {
@@ -9040,7 +9054,13 @@ button {
   }
 
   .home-brand {
+    gap: 8px;
     font-size: 22px;
+  }
+
+  .home-brand-mark {
+    width: 30px;
+    height: 30px;
   }
 
   .home-header-actions {

@@ -32,7 +32,7 @@ import {
 } from '../src/lib/seoPages'
 import type { SitePageContent } from '../src/lib/seoPages'
 import { blogPostLinks, listPublishedBlogPosts } from './articles'
-import { escapeHtml } from './html'
+import { brandLinkHtml, escapeHtml } from './html'
 import type { Env } from './supabase'
 
 /** Pages behind an account. They are never indexed. */
@@ -155,7 +155,7 @@ function fallbackBody(page: SitePageContent): string {
 
   return `<div style="min-height:100vh;background:#050505;color:#f7f9f4;font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif;padding:32px 20px 48px">
   <div style="max-width:720px;margin:0 auto">
-    <a href="/home" style="display:inline-flex;align-items:center;gap:8px;color:#c6ff3f;text-decoration:none;font-weight:600;font-size:17px">jobora</a>
+    ${brandLinkHtml()}
     <nav style="margin:20px 0 36px;display:flex;flex-wrap:wrap;gap:16px;font-size:14px">${nav}</nav>
     <p style="margin:0 0 10px;color:#c6ff3f;font-size:12px;letter-spacing:0.14em;text-transform:uppercase;font-weight:600">${escapeHtml(page.eyebrow)}</p>
     <h1 style="margin:0 0 14px;font-size:32px;line-height:1.15;letter-spacing:-0.02em">${escapeHtml(page.title)}</h1>
@@ -262,10 +262,12 @@ function notFoundPage(request: Request): Response {
     <meta name="robots" content="noindex, follow" />
     <title>Page not found | ${SITE_NAME}</title>
     <meta name="description" content="This page does not exist. Open the Jobora job map to find open roles." />
+    <link rel="icon" type="image/svg+xml" href="/logo.svg" />
+    <link rel="apple-touch-icon" href="/logo.svg" />
   </head>
   <body style="margin:0;min-height:100vh;background:#050505;color:#f7f9f4;font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif;padding:48px 20px">
     <div style="max-width:560px;margin:0 auto">
-      <a href="/home" style="color:#c6ff3f;text-decoration:none;font-weight:600;font-size:17px">jobora</a>
+      ${brandLinkHtml()}
       <h1 style="margin:28px 0 12px;font-size:30px;line-height:1.2">This page does not exist.</h1>
       <p style="margin:0 0 26px;color:#c8cec3;line-height:1.6">The address may be old. Open the job map or the job list instead.</p>
       <p style="margin:0 0 26px;display:flex;flex-wrap:wrap;gap:16px;font-size:15px">

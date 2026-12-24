@@ -5,7 +5,7 @@
  * shell with the post's own title, summary, date and body. A crawler reads the
  * article without JavaScript; a visitor gets the app, which shows the same post.
  */
-import { articleBodyHtml, escapeHtml } from './html'
+import { articleBodyHtml, brandLinkHtml, escapeHtml } from './html'
 import { fetchPublishedArticle, ARTICLE_ID } from './articles'
 import { htmlResponse, notFoundPage, readShell, renderDocument, siteFooterHtml } from './pages'
 import { normalisePath, SITE_ORIGIN } from '../src/lib/seoPages'
@@ -43,7 +43,7 @@ function bodyHtml(article: {
   const date = publishedDate(article.created_at)
   return `<div style="min-height:100vh;background:#050505;color:#f7f9f4;font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif;padding:32px 20px 48px">
   <div style="max-width:720px;margin:0 auto">
-    <a href="/home" style="display:inline-flex;align-items:center;gap:8px;color:#c6ff3f;text-decoration:none;font-weight:600;font-size:17px">jobora</a>
+    ${brandLinkHtml()}
     <nav style="margin:20px 0 36px;display:flex;flex-wrap:wrap;gap:16px;font-size:14px">
       <a href="/blog" style="color:#c8cec3;text-decoration:none">Blog</a>
       <a href="/home" style="color:#c8cec3;text-decoration:none">Job map</a>
