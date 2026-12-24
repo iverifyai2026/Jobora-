@@ -7,6 +7,7 @@ import { handleBlogPost } from './blogPage'
 import { handleCityPage } from './cityPage'
 import { handleFilterPage } from './filterPage'
 import { handlePage, robotsTxt, sitemapXml } from './pages'
+import { handleToolPage } from './toolPage'
 import { loadFeaturedJobs } from './employers'
 import { runSync } from './sync'
 
@@ -196,6 +197,10 @@ export default {
 
     const post = await handleBlogPost(request, env)
     if (post) return post
+
+    // The free work tools: /tools and one page per tool.
+    const tool = await handleToolPage(request, env)
+    if (tool) return tool
 
     // A page. Each public address answers with its own title, description,
     // canonical link and page text, so search engines index it on its own.

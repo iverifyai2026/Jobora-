@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { CircleDollarSign, FileText, Globe, Info, List, Menu, PenLine, ShieldCheck, X } from 'lucide-react'
+import { CircleDollarSign, FileText, Globe, Info, List, Menu, PenLine, ShieldCheck, Wrench, X } from 'lucide-react'
 import { useRouter } from '../lib/router'
 import { Button } from './ui'
 
@@ -9,6 +9,7 @@ export const SITE_PAGES = [
   { path: '/aboutus', label: 'About us', icon: Info },
   { path: '/blog', label: 'Blog', icon: FileText },
   { path: '/pricing', label: 'Pricing', icon: CircleDollarSign },
+  { path: '/tools', label: 'Tools', icon: Wrench },
 ] as const
 
 /** Legal pages sit under a divider, so the main menu stays short. */

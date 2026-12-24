@@ -5,6 +5,7 @@ import {
   filterPageMetaTitle,
 } from './filterPages'
 import { SITE_NAME, SITE_ORIGIN, normalisePath, pageForPath } from './seoPages'
+import { toolForPath } from './tools'
 
 /** Pages behind an account stay out of the index. */
 const PRIVATE_PATHS = new Set([
@@ -94,6 +95,18 @@ export function applyPageMeta(path: string): void {
       title: cityMetaTitle(city, null),
       description: cityMetaDescription(city, null),
       canonical: `${SITE_ORIGIN}${city.path}`,
+      robots: 'index, follow',
+    })
+    return
+  }
+
+  // A free tool has its own title even before the tool mounts.
+  const tool = toolForPath(clean)
+  if (tool) {
+    applyMeta({
+      title: tool.metaTitle,
+      description: tool.metaDescription,
+      canonical: `${SITE_ORIGIN}${tool.path}`,
       robots: 'index, follow',
     })
     return

@@ -11,6 +11,7 @@ import FilterJobsPage from './pages/FilterJobsPage'
 import JobsHomePage from './pages/JobsHomePage'
 import PasswordResetPage from './pages/PasswordResetPage'
 import SitePage from './pages/SitePage'
+import ToolPage, { ToolsIndexPage } from './pages/ToolsPage'
 import { useAuth } from './lib/auth'
 import { cityPageForPath } from './lib/cityPages'
 import { filterPageForPath } from './lib/filterPages'
@@ -80,6 +81,10 @@ export default function App() {
   if (path === '/pricing') return <SitePage slug="pricing" />
   if (path === '/privacy') return <SitePage slug="privacy" />
   if (path === '/terms') return <SitePage slug="terms" />
+
+  // Free work tools: the index and one page per tool.
+  if (path === '/tools') return <ToolsIndexPage />
+  if (path.startsWith('/tools/')) return <ToolPage slug={path.slice('/tools/'.length)} />
 
   // One page per blog post, one page per job category, work type and country,
   // and one page per city. The Worker answers the same addresses with their own

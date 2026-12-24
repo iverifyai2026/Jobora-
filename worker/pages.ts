@@ -20,6 +20,7 @@ import type { BrowseLink } from '../src/lib/browseLinks'
 import { CITY_PAGES } from '../src/lib/cityPages'
 import { FILTER_PAGES } from '../src/lib/filterPages'
 import { FOOTER_GROUPS } from '../src/lib/footerLinks'
+import { TOOL_INDEX, TOOLS } from '../src/lib/tools'
 import {
   PATH_ALIASES,
   SITE_EMAIL,
@@ -394,6 +395,13 @@ export async function sitemapXml(env: Env): Promise<string> {
   </url>`,
   ).join('\n')
 
+  const toolPages = [TOOL_INDEX, ...TOOLS]
+  const toolUrls = toolPages
+    .map(
+      (tool) => `  <url>\n    <loc>${SITE_ORIGIN}${tool.path}</loc>\n    <lastmod>${SITE_UPDATED}</lastmod>\n    <changefreq>monthly</changefreq>\n    <priority>${tool.priority.toFixed(1)}</priority>\n  </url>`,
+    )
+    .join('\n')
+
   const posts = await listPublishedBlogPosts(env)
   const postUrls = posts
     .map(
@@ -406,7 +414,7 @@ export async function sitemapXml(env: Env): Promise<string> {
     )
     .join('\n')
 
-  const urls = [pageUrls, filterUrls, cityUrls, postUrls].filter(Boolean).join('\n')
+  const urls = [pageUrls, toolUrls, filterUrls, cityUrls, postUrls].filter(Boolean).join('\n')
 
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">

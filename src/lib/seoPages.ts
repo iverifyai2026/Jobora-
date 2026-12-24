@@ -14,7 +14,7 @@ export const SITE_NAME = 'Jobora'
 export const SITE_EMAIL = 'jobora2026@gmail.com'
 
 /** The day the public copy last changed. The sitemap reports it as lastmod. */
-export const SITE_UPDATED = '2026-12-13'
+export const SITE_UPDATED = '2026-12-24'
 
 export type PageKey =
   | 'jobs'
