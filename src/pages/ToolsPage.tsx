@@ -1,8 +1,10 @@
 import { useMemo } from 'react'
-import { ArrowUpRight, CalendarClock, Clock, Plus, Wallet } from 'lucide-react'
+import { ArrowUpRight, CalendarClock, Clock, FileUser, PenLine, Plus, Wallet } from 'lucide-react'
 import SiteFooter from '../components/SiteFooter'
 import SiteHeader from '../components/SiteHeader'
+import CoverLetterBuilder from '../components/tools/CoverLetterBuilder'
 import NoticePeriodCalculator from '../components/tools/NoticePeriodCalculator'
+import ResumeBuilder from '../components/tools/ResumeBuilder'
 import RelatedJobs from '../components/tools/RelatedJobs'
 import SalaryConverter from '../components/tools/SalaryConverter'
 import TimeZoneConverter from '../components/tools/TimeZoneConverter'
@@ -16,6 +18,8 @@ const TOOL_ICONS = {
   'salary-converter': Wallet,
   'time-zone-converter': Clock,
   'notice-period-calculator': CalendarClock,
+  'resume-builder': FileUser,
+  'cover-letter-builder': PenLine,
 } as const
 
 function ToolQuestions({ tool }: { tool: ToolEntry }) {
@@ -88,8 +92,8 @@ export function ToolsIndexPage() {
             Free, private and instant
           </h2>
           <p className="tool-section-text">
-            Every calculation runs in your browser. We send none of your numbers to a server. The
-            tools use no AI and no paid API, so they stay free.
+            Every calculation and draft runs in your browser. We send none of your numbers or
+            words to a server. The tools use no AI and no paid API, so they stay free.
           </p>
         </section>
 
@@ -102,7 +106,9 @@ export function ToolsIndexPage() {
 function ToolBody({ tool }: { tool: ToolEntry }) {
   if (tool.key === 'salary-converter') return <SalaryConverter />
   if (tool.key === 'time-zone-converter') return <TimeZoneConverter />
-  return <NoticePeriodCalculator />
+  if (tool.key === 'notice-period-calculator') return <NoticePeriodCalculator />
+  if (tool.key === 'resume-builder') return <ResumeBuilder />
+  return <CoverLetterBuilder />
 }
 
 /** /tools/<tool>: one calculator, its how-it-works text, FAQs and related jobs. */

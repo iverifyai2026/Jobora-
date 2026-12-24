@@ -1,5 +1,5 @@
 /**
- * The HTML for /tools and the three tool pages.
+ * The HTML for /tools and every tool page in src/lib/tools.ts.
  *
  * Each tool page answers a search engine with its own title, description,
  * heading, how-it-works text, FAQs and related job links. The calculator runs
@@ -24,7 +24,7 @@ function relatedJobsHtml(): string {
   ]
   return `<section style="margin:0 0 30px">
     <h2 style="margin:0 0 10px;font-size:19px;color:#f7f9f4">Related jobs</h2>
-    <p style="margin:0 0 12px;font-size:15px;line-height:1.6;color:#c8cec3">Ready to use these numbers? See open roles on the Jobora job list.</p>
+    <p style="margin:0 0 12px;font-size:15px;line-height:1.6;color:#c8cec3">Ready to use this? See open roles on the Jobora job list.</p>
     <nav aria-label="Related jobs" style="display:flex;flex-wrap:wrap;gap:8px">${links
       .map(
         (link) =>
@@ -56,7 +56,7 @@ function toolBody(entry: ToolEntry | ToolIndexPage): string {
     ).join('')}</ul>
     <section style="margin:0 0 30px">
       <h2 style="margin:0 0 10px;font-size:19px;color:#f7f9f4">Free, private and instant</h2>
-      <p style="margin:0;font-size:15px;line-height:1.6;color:#c8cec3">Every calculation runs in your browser. We send none of your numbers to a server. The tools use no AI and no paid API, so they stay free.</p>
+      <p style="margin:0;font-size:15px;line-height:1.6;color:#c8cec3">Every calculation and draft runs in your browser. We send none of your numbers or words to a server. The tools use no AI and no paid API, so they stay free.</p>
     </section>`
   } else {
     const faqs = entry.faqs

@@ -11,7 +11,12 @@ export type ToolFaq = {
   answer: string
 }
 
-export type ToolKey = 'salary-converter' | 'time-zone-converter' | 'notice-period-calculator'
+export type ToolKey =
+  | 'salary-converter'
+  | 'time-zone-converter'
+  | 'notice-period-calculator'
+  | 'resume-builder'
+  | 'cover-letter-builder'
 
 export type ToolEntry = {
   key: ToolKey
@@ -47,12 +52,12 @@ export const TOOL_INDEX: ToolIndexPage = {
   path: '/tools',
   navLabel: 'Tools',
   eyebrow: 'Free work tools',
-  title: 'Free tools for pay, time zones and notice.',
-  metaTitle: 'Free Work Tools: Salary, Time Zone & Notice Period | Jobora',
+  title: 'Free tools for pay, time zones, notice and your CV.',
+  metaTitle: 'Free Work Tools: Salary, Time Zone, Notice, CV & Cover Letter | Jobora',
   metaDescription:
-    'Free work tools from Jobora: convert salary, compare time zones with 9–5 overlap and find your notice period end date. All run in your browser.',
+    'Free work tools from Jobora: salary converter, time zone overlap, notice period end date, resume builder and cover letter builder. All run in your browser.',
   intro:
-    'Three free calculators for work: convert your pay, compare time zones and find your last working day. Each tool runs in your browser. No account and no data sent.',
+    'Five free tools for work: convert your pay, compare time zones, find your last working day, build a resume and write a cover letter. Each tool runs in your browser. No account and no data sent.',
   priority: 0.7,
 }
 
@@ -167,6 +172,82 @@ export const TOOLS: ToolEntry[] = [
         question: 'Is the result official?',
         answer:
           'No. It is a guide. Your contract and local law set your real notice period.',
+      },
+    ],
+    priority: 0.7,
+  },
+  {
+    key: 'resume-builder',
+    path: '/tools/resume-builder',
+    navLabel: 'Resume builder',
+    eyebrow: 'Resume builder',
+    title: 'Resume Builder: Free ATS-Friendly CV',
+    metaTitle: 'Free Resume Builder: ATS-Friendly CV in Your Browser | Jobora',
+    metaDescription:
+      'Build a clean, ATS-friendly resume in your browser. Two single-column templates, live preview, PDF download and no sign-up. Your data stays on your device.',
+    summary: 'Build an ATS-friendly resume with a live preview and PDF download.',
+    intro:
+      'Fill in your details, pick one of two clean templates and download your resume as a PDF. Your progress saves in this browser.',
+    howItWorks:
+      'Type your details in each section: personal details, summary, work experience, education and skills. The preview updates as you type. Pick the Classic or Modern template. Both are single column, use standard fonts and contain no images, so an applicant tracking system can read the text. Download PDF makes a small file with text you can select. Your answers save in this browser only and never go to a server.',
+    faqs: [
+      {
+        question: 'Is the resume builder free?',
+        answer:
+          'Yes. It runs in your browser and needs no account. No AI and no paid API are used.',
+      },
+      {
+        question: 'Are the templates ATS-friendly?',
+        answer:
+          'Yes. Both templates use one column, standard fonts and no images or tables. The PDF holds real text, so a hiring system can read it.',
+      },
+      {
+        question: 'Is my resume saved on a server?',
+        answer:
+          'No. Your answers stay in this browser only. Clear all removes them from this browser.',
+      },
+      {
+        question: 'Can I come back and edit my resume later?',
+        answer:
+          'Yes. In the same browser, your answers load again when you open this page. Use Clear all to start fresh.',
+      },
+    ],
+    priority: 0.7,
+  },
+  {
+    key: 'cover-letter-builder',
+    path: '/tools/cover-letter-builder',
+    navLabel: 'Cover letter builder',
+    eyebrow: 'Cover letter builder',
+    title: 'Cover Letter Builder: Free and Simple',
+    metaTitle: 'Free Cover Letter Builder: Formal & Friendly Tones | Jobora',
+    metaDescription:
+      'Write a cover letter in your browser. Add your details, pick a formal or friendly tone, edit the text, copy it or download a PDF. Free and no sign-up.',
+    summary: 'Fill in your details, pick a tone and download a ready cover letter.',
+    intro:
+      'Answer a few short questions, pick a formal or friendly tone and get a cover letter you can edit, copy or download as a PDF.',
+    howItWorks:
+      'Type the role, the company and your key skills. Pick a tone and one of three letter variations. The tool fills the template with your words and writes the letter in the box below. Edit any line in the box. Copy puts the letter on your clipboard. Download PDF saves it as a PDF with text you can select. Everything runs in your browser. No data leaves your device.',
+    faqs: [
+      {
+        question: 'Is the cover letter builder free?',
+        answer:
+          'Yes. It runs in your browser and needs no account. No AI and no paid API are used.',
+      },
+      {
+        question: 'Which tone should I pick?',
+        answer:
+          'Formal suits banks, law firms and large companies. Friendly suits small teams and startups. You can switch tones at any time.',
+      },
+      {
+        question: 'Is my letter sent to a server or saved?',
+        answer:
+          'No. The letter is made in your browser and is not sent or stored on a server. Copy or download it before you close the page.',
+      },
+      {
+        question: 'Can I edit the letter?',
+        answer:
+          'Yes. Type in the text box to change any line. Copy and Download PDF use the text in the box. Changing a field or tone fills the letter again.',
       },
     ],
     priority: 0.7,

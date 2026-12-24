@@ -32,7 +32,7 @@ export default function RelatedJobs() {
         Related jobs
       </h2>
       <p className="tool-section-text">
-        Ready to use these numbers? See open roles on the Jobora job list.
+        Ready to use this? See open roles on the Jobora job list.
       </p>
       <ul className="tool-jobs-list">
         {links.map((link) => (
