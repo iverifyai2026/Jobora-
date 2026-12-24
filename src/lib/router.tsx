@@ -11,7 +11,7 @@ type RouterValue = {
 const RouterContext = createContext<RouterValue | null>(null)
 
 function normalisePath(): string {
-  return window.location.pathname.replace(/\/+$/, '') || '/'
+  return (window.location.pathname.replace(/\/+$/, '') || '/').toLowerCase()
 }
 
 /**

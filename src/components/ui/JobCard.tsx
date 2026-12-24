@@ -1,5 +1,7 @@
-import type { ReactNode } from 'react'
+import type { MouseEvent, ReactNode } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
+import { jobPath } from '../../lib/jobPath'
+import { useRouter } from '../../lib/router'
 import { ArrowRight, ArrowUpRight, Banknote, Clock, EyeOff, Heart, Lock, MapPin, Wifi } from 'lucide-react'
 import type { Job } from '../../data/jobs'
 import { relativePosted } from '../../lib/filters'
@@ -61,6 +63,12 @@ export default function JobCard({
 }: JobCardProps) {
   const Heading = headingLevel === 2 ? 'h2' : 'h3'
   const reduceMotion = useReducedMotion()
+  const { navigate } = useRouter()
+  const openJob = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    event.preventDefault()
+    navigate(jobPath(job.id))
+  }
   const place = [job.city, job.country].filter(Boolean).join(', ')
   const unmapped = job.locationSource === 'unresolved'
   const remote = job.workArrangement === 'Remote'
@@ -84,7 +92,11 @@ export default function JobCard({
           <CompanyLogo name={job.company} size={compact ? 'sm' : 'md'} className="job-card-logo" />
           <div className="job-card-home-heading">
             <div className="job-card-title-row">
-              <Heading className="job-card-title">{job.title}</Heading>
+              <Heading className="job-card-title">
+                <a className="job-card-title-link" href={jobPath(job.id)} onClick={openJob}>
+                  {job.title}
+                </a>
+              </Heading>
               <div className="job-card-home-icons">
                 <button
                   type="button"
@@ -158,7 +170,11 @@ export default function JobCard({
         <CompanyLogo name={job.company} size={compact ? 'sm' : 'md'} className="job-card-logo" />
         <div className="job-card-heading">
           <div className="job-card-head">
-            <Heading className="job-card-title">{job.title}</Heading>
+            <Heading className="job-card-title">
+              <a className="job-card-title-link" href={jobPath(job.id)} onClick={openJob}>
+                {job.title}
+              </a>
+            </Heading>
             {job.hiringNow && (
               <Chip tone="accent" icon={<span className="dot" />} className="job-card-now">
                 Hiring now
@@ -232,15 +248,15 @@ type ApplyActionProps = {
 
 /** The apply control shared by every card. */
 export function ApplyAction({ job, unlocked, onRequireAuth, compact = false }: ApplyActionProps) {
+  const { navigate } = useRouter()
   const icon = compact ? <ArrowRight size={15} aria-hidden="true" /> : <ArrowUpRight size={15} aria-hidden="true" />
   if (unlocked) {
+    // The job page checks the role is still open before the employer link.
     return (
       <Button
-        href={job.url}
-        target="_blank"
-        rel="noreferrer"
         variant="primary"
         iconAfter={icon}
+        onClick={() => navigate(jobPath(job.id))}
       >
         {compact ? 'Apply' : 'Apply now'}
       </Button>

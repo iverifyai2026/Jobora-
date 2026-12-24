@@ -8,7 +8,9 @@ import BlogPostPage from './pages/BlogPostPage'
 import CityJobsPage from './pages/CityJobsPage'
 import DashboardPage from './pages/DashboardPage'
 import FilterJobsPage from './pages/FilterJobsPage'
+import JobPage from './pages/JobPage'
 import JobsHomePage from './pages/JobsHomePage'
+import NotFoundPage from './pages/NotFoundPage'
 import PasswordResetPage from './pages/PasswordResetPage'
 import SitePage from './pages/SitePage'
 import ToolPage, { ToolsIndexPage } from './pages/ToolsPage'
@@ -86,6 +88,19 @@ export default function App() {
   if (path === '/tools') return <ToolsIndexPage />
   if (path.startsWith('/tools/')) return <ToolPage slug={path.slice('/tools/'.length)} />
 
+  // One page per job: /job/<id>. The ID keeps its case, so read it from the
+  // raw address rather than the lower-cased route path.
+  if (path.startsWith('/job/')) {
+    const raw = window.location.pathname.replace(/\/+$/, '')
+    let jobId = ''
+    try {
+      jobId = decodeURIComponent(raw.slice('/job/'.length))
+    } catch {
+      jobId = ''
+    }
+    return <JobPage id={jobId} />
+  }
+
   // One page per blog post, one page per job category, work type and country,
   // and one page per city. The Worker answers the same addresses with their own
   // title, description and text in the HTML.
@@ -121,5 +136,8 @@ export default function App() {
   if (path === '/') return <JobsHomePage />
 
   // /home is the map, and /lists is the same map with the job list open.
-  return <MapScreen />
+  if (path === '/home' || path === '/lists') return <MapScreen />
+
+  // Any other address is a missing page: the helpful 404 page.
+  return <NotFoundPage />
 }

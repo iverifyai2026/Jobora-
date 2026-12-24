@@ -1,4 +1,6 @@
 import type { Job } from '../src/data/jobs'
+import { SITE_ORIGIN } from '../src/lib/seoPages'
+import { loadFeaturedJobs } from './employers'
 import type { Env } from './supabase'
 import { rpc } from './supabase'
 
@@ -61,7 +63,7 @@ function slug(value: string): string {
   return value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 }
 
-function mapRow(row: Record<string, unknown>): Job {
+export function mapJobRow(row: Record<string, unknown>): Job {
   const city = typeof row.city === 'string' && row.city ? row.city : ''
   const country = countryName(row.country)
   const lat = typeof row.lat === 'number' ? row.lat : null
@@ -202,7 +204,7 @@ export async function handleJobs(request: Request, env: Env): Promise<JobsResult
     p_limit: limit,
   })
   const rows = Array.isArray(result?.jobs) ? result.jobs : []
-  const jobs = rows.map((row) => mapRow(row))
+  const jobs = rows.map((row) => mapJobRow(row))
 
   return {
     status: 200,
@@ -212,4 +214,90 @@ export async function handleJobs(request: Request, env: Env): Promise<JobsResult
       unresolvedCount: Number(result?.unresolvedCount ?? 0),
     },
   }
+}
+
+export type JobLookup =
+  | { status: 'live'; job: Job }
+  | { status: 'expired' }
+  | { status: 'missing' }
+
+/** Employer-board roles have these ID prefixes and live outside the database. */
+const FEATURED_PREFIX = /^(greenhouse|ashby|lever)-/
+
+/**
+ * One job by its ID. Live rows come from the database, expired ones from the
+ * tombstone list, and employer-board roles from their public feed.
+ */
+export async function findJobById(env: Env, rawId: string): Promise<JobLookup> {
+  const id = rawId.trim()
+  if (!id || id.length > 300) return { status: 'missing' }
+
+  if (FEATURED_PREFIX.test(id)) {
+    try {
+      const featured = await loadFeaturedJobs()
+      const job = featured.jobs.find((entry) => entry.id === id)
+      return job ? { status: 'live', job } : { status: 'expired' }
+    } catch {
+      return { status: 'expired' }
+    }
+  }
+
+  const result = await rpc<{ status?: string; job?: Record<string, unknown> }>(env, 'jobora_api_job', {
+    p_id: id,
+  })
+  if (result?.status === 'live' && result.job && typeof result.job === 'object') {
+    return { status: 'live', job: mapJobRow(result.job) }
+  }
+  if (result?.status === 'expired') return { status: 'expired' }
+  return { status: 'missing' }
+}
+
+/** /api/job?id=<id>: 200 live, 410 removed, 404 unknown. */
+export async function handleJobLookup(request: Request, env: Env): Promise<JobsResult> {
+  const url = new URL(request.url)
+  const id = url.searchParams.get('id')?.trim() ?? ''
+  if (!id) return { status: 400, body: { error: 'id is required' } }
+  if (id.length > 300) return { status: 404, body: { status: 'missing', error: 'not found' } }
+  const lookup = await findJobById(env, id)
+  if (lookup.status === 'live') return { status: 200, body: { status: 'live', job: lookup.job } }
+  if (lookup.status === 'expired') {
+    return { status: 410, body: { status: 'expired', error: 'job no longer available' } }
+  }
+  return { status: 404, body: { status: 'missing', error: 'not found' } }
+}
+
+/**
+ * The newest open roles, optionally narrowed to one role family and topped up
+ * with the newest roles when that family is short. Used by job pages and the
+ * 404 page.
+ */
+export async function latestJobs(env: Env, limit = 6, role?: string | null): Promise<Job[]> {
+  const fetchList = async (roleValue?: string | null): Promise<Job[]> => {
+    const url = new URL(`${SITE_ORIGIN}/api/jobs`)
+    url.searchParams.set('list', 'true')
+    url.searchParams.set('limit', String(limit + 1))
+    if (roleValue) url.searchParams.set('role', roleValue)
+    const result = await handleJobs(
+      new Request(url.toString(), { headers: { accept: 'application/json' } }),
+      env,
+    )
+    if (result.status !== 200) return []
+    const body = result.body as { jobs?: Job[] }
+    return Array.isArray(body.jobs) ? body.jobs : []
+  }
+
+  const rows: Job[] = []
+  const seen = new Set<string>()
+  const add = (list: Job[]) => {
+    for (const job of list) {
+      if (seen.has(job.id)) continue
+      seen.add(job.id)
+      rows.push(job)
+      if (rows.length >= limit) break
+    }
+  }
+
+  if (role) add(await fetchList(role))
+  if (rows.length < limit) add(await fetchList(null))
+  return rows.slice(0, limit)
 }

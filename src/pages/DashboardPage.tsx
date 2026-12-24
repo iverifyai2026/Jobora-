@@ -20,6 +20,7 @@ import {
 import type { CareerProfile } from '../lib/career'
 import { EMPTY_FILTERS, formatNumber } from '../lib/filters'
 import type { Filters } from '../lib/filters'
+import { jobPath } from '../lib/jobPath'
 import { jobRepository } from '../lib/jobsRepository'
 import { isEnglishListing } from '../lib/language'
 import { clearPendingJob, readPendingJob } from '../lib/pendingJob'
@@ -201,12 +202,12 @@ export default function DashboardPage() {
             {pending.job.salary && <p className="onboard-salary">{pending.job.salary}</p>}
             <Button
               variant="primary"
-              href={pending.job.url}
-              target="_blank"
-              rel="noreferrer"
               className="onboard-cta"
               iconAfter={<ArrowUpRight size={15} aria-hidden="true" />}
-              onClick={() => clearPendingJob()}
+              onClick={() => {
+                clearPendingJob()
+                navigate(jobPath(pending.job.id))
+              }}
             >
               View full job and apply
             </Button>
@@ -361,18 +362,14 @@ export default function DashboardPage() {
                       compact
                       job={job}
                       action={
-                        job.url ? (
-                          <Button
-                            variant="secondary"
-                            size="sm"
-                            href={job.url}
-                            target="_blank"
-                            rel="noreferrer"
-                            iconAfter={<ArrowUpRight size={14} aria-hidden="true" />}
-                          >
-                            View role
-                          </Button>
-                        ) : undefined
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          href={jobPath(job.id)}
+                          iconAfter={<ArrowUpRight size={14} aria-hidden="true" />}
+                        >
+                          View role
+                        </Button>
                       }
                     />
                   </li>

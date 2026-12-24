@@ -124,7 +124,7 @@ export async function handleFilterPage(request: Request, env: Env): Promise<Resp
   if (!PREFIXES.some((prefix) => path.startsWith(prefix))) return null
 
   const page = filterPageForPath(path)
-  if (!page) return notFoundPage(request)
+  if (!page) return await notFoundPage(request, env)
 
   const jobs = await filterJobs(request, env, page).catch(() => [] as Job[])
   const intro = filterPageIntro(page, jobs.length)
@@ -132,7 +132,7 @@ export async function handleFilterPage(request: Request, env: Env): Promise<Resp
   const metaDescription = filterPageMetaDescription(page, jobs.length)
 
   const template = await readShell(request, env)
-  if (!template) return notFoundPage(request)
+  if (!template) return await notFoundPage(request, env)
 
   const html = renderDocument(template, {
     path: page.path,

@@ -20,6 +20,7 @@ import type { BrowseLink } from '../src/lib/browseLinks'
 import { CITY_PAGES } from '../src/lib/cityPages'
 import { FILTER_PAGES } from '../src/lib/filterPages'
 import { FOOTER_GROUPS } from '../src/lib/footerLinks'
+import { jobPath } from '../src/lib/jobPath'
 import { TOOL_INDEX, TOOLS } from '../src/lib/tools'
 import {
   PATH_ALIASES,
@@ -32,8 +33,10 @@ import {
   pageForPath,
 } from '../src/lib/seoPages'
 import type { SitePageContent } from '../src/lib/seoPages'
+import type { Job } from '../src/data/jobs'
 import { blogPostLinks, listPublishedBlogPosts } from './articles'
 import { brandLinkHtml, escapeHtml } from './html'
+import { latestJobs } from './jobsApi'
 import type { Env } from './supabase'
 
 /** Pages behind an account. They are never indexed. */
@@ -48,7 +51,7 @@ const PRIVATE_PATHS = new Set([
 ])
 
 function isPrivate(path: string): boolean {
-  return PRIVATE_PATHS.has(path) || path.startsWith('/auth/')
+  return PRIVATE_PATHS.has(path) || path === '/auth/callback'
 }
 
 function canonicalUrl(page: SitePageContent): string {
@@ -251,36 +254,104 @@ export const HTML_HEADERS = {
   'cache-control': 'public, max-age=0, must-revalidate',
 }
 
-export { notFoundPage, htmlResponse }
+export { htmlResponse }
 
-function notFoundPage(request: Request): Response {
-  const body = `<!doctype html>
+function notFoundSearchHtml(): string {
+  return `<form action="/" method="get" role="search" style="display:flex;flex-wrap:wrap;gap:8px;margin:0 0 26px;max-width:520px">
+    <input type="search" name="q" placeholder="Role, company or city" aria-label="Search jobs" style="flex:1 1 200px;min-width:0;height:44px;padding:0 16px;border:1px solid #1f2a24;border-radius:999px;background:#0d1110;color:#f7f9f4;font:inherit;font-size:15px" />
+    <button type="submit" style="height:44px;padding:0 20px;border:0;border-radius:999px;background:#c6ff3f;color:#050505;font:inherit;font-size:14px;font-weight:600;cursor:pointer">Search jobs</button>
+  </form>`
+}
+
+function notFoundLatestHtml(jobs: Job[]): string {
+  const items = jobs
+    .map((job) => {
+      const place = [job.city, job.country].filter(Boolean).join(', ')
+      const meta = [job.company, place].filter(Boolean).join(' · ')
+      return `<li style="border:1px solid #1f2a24;border-radius:12px;padding:14px;background:#0d1110"><a href="${escapeHtml(jobPath(job.id))}" style="display:block;color:#f7f9f4;text-decoration:none;font-weight:600;font-size:15px;margin-bottom:4px">${escapeHtml(job.title)}</a><span style="color:#c8cec3;font-size:13.5px;line-height:1.5">${escapeHtml(meta)}</span></li>`
+    })
+    .join('')
+  return `<section style="margin:0 0 30px">
+    <h2 style="margin:0 0 12px;font-size:19px;color:#f7f9f4">Latest jobs</h2>
+    ${
+      jobs.length > 0
+        ? `<ul style="list-style:none;padding:0;margin:0;display:grid;gap:10px">${items}</ul>`
+        : '<p style="margin:0;font-size:15px;line-height:1.6;color:#c8cec3">Open the job list to see every open role.</p>'
+    }
+  </section>`
+}
+
+function notFoundBody(jobs: Job[]): string {
+  const nav = [
+    ...SITE_PAGES.filter((page) => page.index).map((page) => ({ path: page.path, label: page.navLabel })),
+    { path: TOOL_INDEX.path, label: TOOL_INDEX.navLabel },
+  ]
+    .map(
+      (link) =>
+        `<a href="${escapeHtml(link.path)}" style="color:#c8cec3;text-decoration:none">${escapeHtml(link.label)}</a>`,
+    )
+    .join('')
+
+  return `<div style="min-height:100vh;background:#050505;color:#f7f9f4;font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif;padding:32px 20px 48px">
+  <div style="max-width:760px;margin:0 auto">
+    ${brandLinkHtml()}
+    <nav aria-label="Site pages" style="margin:20px 0 36px;display:flex;flex-wrap:wrap;gap:16px;font-size:14px">${nav}</nav>
+    <p style="margin:0 0 10px;color:#c6ff3f;font-size:12px;letter-spacing:0.14em;text-transform:uppercase;font-weight:600">404 · Page not found</p>
+    <h1 style="margin:0 0 14px;font-size:32px;line-height:1.15;letter-spacing:-0.02em">This page does not exist.</h1>
+    <p style="margin:0 0 22px;font-size:16px;line-height:1.6;color:#c8cec3">The address may be old, or the page may have moved. Search open jobs or open the job list to see what is open now.</p>
+    ${notFoundSearchHtml()}
+    <p style="margin:0 0 30px"><a href="/" style="display:inline-block;background:#c6ff3f;color:#050505;font-weight:600;text-decoration:none;padding:12px 20px;border-radius:999px;margin:0 10px 10px 0">Go to the job list</a><a href="/home" style="display:inline-block;border:1px solid #1f2a24;color:#f7f9f4;font-weight:600;text-decoration:none;padding:12px 20px;border-radius:999px">Open the job map</a></p>
+    ${notFoundLatestHtml(jobs)}
+    ${siteFooterHtml()}
+  </div>
+</div>`
+}
+
+/** The shared 404 page: status 404, noindex, a search box, latest jobs and home links. */
+export async function notFoundPage(request: Request, env: Env): Promise<Response> {
+  const url = new URL(request.url)
+  let jobs: Job[] = []
+  try {
+    jobs = await latestJobs(env, 6)
+  } catch {
+    jobs = []
+  }
+  const body = notFoundBody(jobs)
+
+  let html: string | null = null
+  try {
+    const template = await readShell(request, env)
+    if (template) {
+      html = renderDocument(template, {
+        path: normalisePath(url.pathname),
+        metaTitle: `Page not found | ${SITE_NAME}`,
+        metaDescription:
+          'This page does not exist. Search open jobs or open the Jobora job list to find your next role.',
+        index: false,
+        body,
+      })
+    }
+  } catch {
+    html = null
+  }
+
+  const document =
+    html ??
+    `<!doctype html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="google-adsense-account" content="ca-pub-8363905394048806">
     <meta name="robots" content="noindex, follow" />
     <title>Page not found | ${SITE_NAME}</title>
-    <meta name="description" content="This page does not exist. Open the Jobora job map to find open roles." />
+    <meta name="description" content="This page does not exist. Search open jobs or open the Jobora job list to find your next role." />
     <link rel="icon" type="image/svg+xml" href="/logo.svg" />
     <link rel="apple-touch-icon" href="/logo.svg" />
   </head>
-  <body style="margin:0;min-height:100vh;background:#050505;color:#f7f9f4;font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif;padding:48px 20px">
-    <div style="max-width:560px;margin:0 auto">
-      ${brandLinkHtml()}
-      <h1 style="margin:28px 0 12px;font-size:30px;line-height:1.2">This page does not exist.</h1>
-      <p style="margin:0 0 26px;color:#c8cec3;line-height:1.6">The address may be old. Open the job map or the job list instead.</p>
-      <p style="margin:0 0 26px;display:flex;flex-wrap:wrap;gap:16px;font-size:15px">
-        <a href="/home" style="color:#c6ff3f;text-decoration:none">Job map</a>
-        <a href="/lists" style="color:#c6ff3f;text-decoration:none">Job list</a>
-      </p>
-      <p style="margin:0"><a href="/home" style="display:inline-block;background:#c6ff3f;color:#050505;font-weight:600;text-decoration:none;padding:12px 20px;border-radius:999px">Open the job map</a></p>
-    </div>
-  </body>
+  <body style="margin:0">${body}</body>
 </html>`
 
-  return new Response(request.method === 'HEAD' ? null : body, {
+  return new Response(request.method === 'HEAD' ? null : document, {
     status: 404,
     headers: { ...HTML_HEADERS, 'x-robots-tag': 'noindex, follow' },
   })
@@ -307,16 +378,20 @@ export async function handlePage(request: Request, env: Env): Promise<Response |
   const page = pageForPath(path)
   if (!page) {
     if (isPrivate(path)) {
-      const response = await env.ASSETS.fetch(request)
-      const copy = new Response(request.method === 'HEAD' ? null : response.body, response)
-      copy.headers.set('x-robots-tag', 'noindex, nofollow')
-      return copy
+      // Account pages keep their own address: answer with the app shell and
+      // keep the page out of search results.
+      const shell = await readShell(request, env)
+      if (!shell) return await notFoundPage(request, env)
+      return new Response(request.method === 'HEAD' ? null : shell, {
+        status: 200,
+        headers: { ...HTML_HEADERS, 'x-robots-tag': 'noindex, nofollow' },
+      })
     }
-    return notFoundPage(request)
+    return await notFoundPage(request, env)
   }
 
   const template = await readShell(request, env)
-  if (!template) return notFoundPage(request)
+  if (!template) return await notFoundPage(request, env)
 
   // The blog page carries its posts as links, so a crawler that never runs
   // JavaScript can still reach every post.

@@ -123,7 +123,7 @@ export async function handleCityPage(request: Request, env: Env): Promise<Respon
   if (!path.startsWith('/jobs/')) return null
 
   const city = cityPageForPath(path)
-  if (!city) return notFoundPage(request)
+  if (!city) return await notFoundPage(request, env)
 
   const jobs = await cityJobs(request, env, city).catch(() => [] as Job[])
   const intro = cityIntro(city, jobs.length)
@@ -131,7 +131,7 @@ export async function handleCityPage(request: Request, env: Env): Promise<Respon
   const metaDescription = cityMetaDescription(city, jobs.length)
 
   const template = await readShell(request, env)
-  if (!template) return notFoundPage(request)
+  if (!template) return await notFoundPage(request, env)
 
   const html = renderDocument(template, {
     path: city.path,

@@ -2,6 +2,7 @@ import { motion, useReducedMotion } from 'framer-motion'
 import { ArrowUpRight, Banknote, Lock, MapPin, X } from 'lucide-react'
 import type { Job } from '../data/jobs'
 import { relativePosted } from '../lib/filters'
+import { jobPath } from '../lib/jobPath'
 import { Button, Chip, CompanyLogo, panelSpring } from './ui'
 
 type Props = {
@@ -83,9 +84,7 @@ export default function JobPreview({ job, onClose, unlocked, onRequireAuth }: Pr
           variant="primary"
           size="lg"
           block
-          href={job.url}
-          target="_blank"
-          rel="noreferrer"
+          href={jobPath(job.id)}
           iconAfter={<ArrowUpRight size={16} aria-hidden="true" />}
         >
           View full job

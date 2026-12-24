@@ -67,13 +67,13 @@ export async function handleBlogPost(request: Request, env: Env): Promise<Respon
   if (!path.startsWith(PREFIX)) return null
 
   const id = path.slice(PREFIX.length)
-  if (!ARTICLE_ID.test(id)) return notFoundPage(request)
+  if (!ARTICLE_ID.test(id)) return await notFoundPage(request, env)
 
   const article = await fetchPublishedArticle(env, id)
-  if (!article) return notFoundPage(request)
+  if (!article) return await notFoundPage(request, env)
 
   const template = await readShell(request, env)
-  if (!template) return notFoundPage(request)
+  if (!template) return await notFoundPage(request, env)
 
   const canonicalPath = `${PREFIX}${article.id}`
   const metaTitle = `${article.title} | Jobora blog`
