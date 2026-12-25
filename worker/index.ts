@@ -191,7 +191,8 @@ export default {
     if (
       url.pathname.startsWith('/assets/') ||
       url.pathname === '/og.png' ||
-      url.pathname === '/logo.svg'
+      url.pathname === '/logo.svg' ||
+      url.pathname === '/sw.js'
     ) {
       return env.ASSETS.fetch(request)
     }
