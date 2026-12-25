@@ -184,7 +184,7 @@ export const SITE_PAGES: SitePageContent[] = [
       },
       {
         heading: 'No noise',
-        text: 'No feeds, no ads and no messages from recruiters.',
+        text: 'No feeds and no messages from recruiters. Some pages carry a small ad to keep Jobora free.',
       },
     ],
     metaTitle: 'About Jobora — a job map, not a job board',
@@ -251,7 +251,7 @@ export const SITE_PAGES: SitePageContent[] = [
     eyebrow: 'Privacy policy',
     title: 'Your data, in plain words.',
     intro:
-      'This page says what Jobora collects, why it collects it, and how you can remove it. Last updated 12 December 2026.',
+      'This page says what Jobora collects, why it collects it, and how you can remove it. Last updated 25 December 2026.',
     points: [
       {
         heading: 'What we collect',
@@ -270,8 +270,12 @@ export const SITE_PAGES: SitePageContent[] = [
         text: 'Your browser keeps your sign-in session, a copy of your CV summary, the job you last opened and your light or dark theme. Clear your browser data to remove them.',
       },
       {
+        heading: 'Ads',
+        text: 'Some pages show ads from Monetag. The ad script runs in your browser and can set its own cookies. The tool pages and the job pages show no ads.',
+      },
+      {
         heading: 'What we never do',
-        text: 'We do not sell your data. We do not show ads. We do not send your CV summary to employers. You apply to a role yourself, on the employer site.',
+        text: 'We do not sell your data. We do not send your CV summary to employers. You apply to a role yourself, on the employer site.',
       },
       {
         heading: 'Your choices',
