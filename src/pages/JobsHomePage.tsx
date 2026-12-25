@@ -204,6 +204,55 @@ async function loadBoard(
   }
 }
 
+/**
+ * A number that counts up from 0 to its real value when the page opens. It
+ * follows the visitor's reduced-motion setting: then it shows the real value
+ * at once. A later change, such as a filter, counts from the shown value.
+ */
+function useCountUp(target: number, duration = 1600): number {
+  const [value, setValue] = useState(0)
+  const shownRef = useRef(0)
+  const startedRef = useRef(false)
+
+  useEffect(() => {
+    if (target <= 0) return
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      shownRef.current = target
+      startedRef.current = true
+      setValue(target)
+      return
+    }
+    const from = startedRef.current ? shownRef.current : 0
+    if (from === target) {
+      startedRef.current = true
+      return
+    }
+    const start = performance.now()
+    let frame = 0
+    const tick = (now: number) => {
+      const progress = Math.min(1, (now - start) / duration)
+      const eased = 1 - Math.pow(1 - progress, 3)
+      const next = Math.round(from + (target - from) * eased)
+      shownRef.current = next
+      setValue(next)
+      if (progress < 1) {
+        frame = requestAnimationFrame(tick)
+      } else {
+        shownRef.current = target
+        startedRef.current = true
+      }
+    }
+    frame = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(frame)
+  }, [target, duration])
+
+  return value
+}
+
+function CountUp({ value }: { value: number }) {
+  return <>{formatNumber(useCountUp(value))}</>
+}
+
 function scrollToLatest(ref: RefObject<HTMLElement>) {
   if (!ref.current) return
   const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
@@ -578,7 +627,7 @@ export default function JobsHomePage() {
           {hero.lead && <p className="home-hero-lead">{hero.lead}</p>}
 
           <p className="home-stats">
-            <strong>{formatNumber(total)}</strong> open jobs in <strong>{formatNumber(countries.length)}</strong> countries
+            <strong><CountUp value={total} /></strong> open jobs in <strong><CountUp value={countries.length} /></strong> countries
           </p>
 
           <div className="home-search-wrap" ref={searchRef}>
