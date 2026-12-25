@@ -141,6 +141,7 @@ export async function handleFilterPage(request: Request, env: Env): Promise<Resp
     index: true,
     jsonLd: jsonLd(page, jobs, metaTitle, metaDescription),
     body: bodyHtml(page, jobs, intro),
+    monetag: true,
   })
   return htmlResponse(request, html)
 }

@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
+import { needsFullPageLoad } from './monetag'
 
 type RouterValue = {
   /** Pathname only, normalised ("/", "/login"). */
@@ -10,8 +11,12 @@ type RouterValue = {
 
 const RouterContext = createContext<RouterValue | null>(null)
 
+function normalise(pathname: string): string {
+  return (pathname.replace(/\/+$/, '') || '/').toLowerCase()
+}
+
 function normalisePath(): string {
-  return (window.location.pathname.replace(/\/+$/, '') || '/').toLowerCase()
+  return normalise(window.location.pathname)
 }
 
 /**
@@ -35,9 +40,16 @@ export function RouterProvider({ children }: { children: ReactNode }) {
 
   const navigate = useCallback((to: string, options?: { replace?: boolean }) => {
     const url = new URL(to, window.location.origin)
+    // The ad tag lives in the first HTML, so a move to or from a page without
+    // it loads that page fresh instead of keeping the old script running.
+    if (needsFullPageLoad(normalise(url.pathname))) {
+      if (options?.replace) window.location.replace(url.toString())
+      else window.location.assign(url.toString())
+      return
+    }
     if (options?.replace) window.history.replaceState({}, '', url)
     else window.history.pushState({}, '', url)
-    setRoute({ path: normalisePath(), search: new URLSearchParams(url.search) })
+    setRoute({ path: normalise(url.pathname), search: new URLSearchParams(url.search) })
     window.scrollTo({ top: 0 })
   }, [])
 

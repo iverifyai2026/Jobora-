@@ -140,6 +140,7 @@ export async function handleCityPage(request: Request, env: Env): Promise<Respon
     index: true,
     jsonLd: jsonLd(city, jobs, metaTitle, metaDescription),
     body: bodyHtml(city, jobs, intro),
+    monetag: true,
   })
   return htmlResponse(request, html)
 }

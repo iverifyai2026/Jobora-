@@ -21,6 +21,7 @@ import { CITY_PAGES } from '../src/lib/cityPages'
 import { FILTER_PAGES } from '../src/lib/filterPages'
 import { FOOTER_GROUPS } from '../src/lib/footerLinks'
 import { jobPath } from '../src/lib/jobPath'
+import { MONETAG_TAG, isMonetagAllowed } from '../src/lib/monetag'
 import { TOOL_INDEX, TOOLS } from '../src/lib/tools'
 import {
   PATH_ALIASES,
@@ -183,6 +184,8 @@ export type DocumentHead = {
   /** The page text inside #root. */
   body: string
   ogType?: 'website' | 'article'
+  /** Add the Monetag In-Page Push tag to the head. */
+  monetag?: boolean
 }
 
 function headTags(head: DocumentHead): string {
@@ -216,6 +219,8 @@ function headTags(head: DocumentHead): string {
     const json = JSON.stringify(head.jsonLd).replace(/</g, '\\u003c')
     tags.push(`<script type="application/ld+json">${json}</script>`)
   }
+
+  if (head.monetag) tags.push(MONETAG_TAG)
 
   return tags.join('\n    ')
 }
@@ -382,7 +387,10 @@ export async function handlePage(request: Request, env: Env): Promise<Response |
       // keep the page out of search results.
       const shell = await readShell(request, env)
       if (!shell) return await notFoundPage(request, env)
-      return new Response(request.method === 'HEAD' ? null : shell, {
+      const html = isMonetagAllowed(path)
+        ? shell.replace('</head>', `  ${MONETAG_TAG}\n  </head>`)
+        : shell
+      return new Response(request.method === 'HEAD' ? null : html, {
         status: 200,
         headers: { ...HTML_HEADERS, 'x-robots-tag': 'noindex, nofollow' },
       })
@@ -407,6 +415,7 @@ export async function handlePage(request: Request, env: Env): Promise<Response |
     index: page.index,
     jsonLd: structuredData(page),
     body: fallbackBody(page) + extra,
+    monetag: isMonetagAllowed(page.path),
   })
   return htmlResponse(request, html)
 }

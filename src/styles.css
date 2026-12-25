@@ -9219,6 +9219,15 @@ button {
   outline-offset: 1px;
 }
 
+/* Monetag In-Page Push: on small screens keep the notice at the top of the
+   viewport, away from the Apply buttons at the foot of the job cards. */
+@media (max-width: 720px) {
+  iframe[style*='position: fixed'][style*='max-width'] {
+    top: 0 !important;
+    bottom: auto !important;
+  }
+}
+
 @media (min-width: 640px) {
   .job-facts {
     grid-template-columns: repeat(2, minmax(0, 1fr));

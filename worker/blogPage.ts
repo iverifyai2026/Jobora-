@@ -102,6 +102,7 @@ export async function handleBlogPost(request: Request, env: Env): Promise<Respon
     jsonLd,
     ogType: 'article',
     body: bodyHtml(article),
+    monetag: true,
   })
   return htmlResponse(request, html)
 }
