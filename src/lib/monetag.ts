@@ -42,8 +42,12 @@ export function normaliseMonetagPath(path: string): string {
   return (trimmed || '/').toLowerCase()
 }
 
+/** One switch for the In-Page Push tag. Set it to true to show the ads again. */
+export const MONETAG_ENABLED = false
+
 /** True when the page at this address may load the In-Page Push tag. */
 export function isMonetagAllowed(path: string): boolean {
+  if (!MONETAG_ENABLED) return false
   const clean = normaliseMonetagPath(path)
   if (clean === '/pricing' || clean === '/privacy') return false
   // The free tools keep their no-ads promise.

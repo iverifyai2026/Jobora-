@@ -21,7 +21,7 @@ import { CITY_PAGES } from '../src/lib/cityPages'
 import { FILTER_PAGES } from '../src/lib/filterPages'
 import { FOOTER_GROUPS } from '../src/lib/footerLinks'
 import { jobPath } from '../src/lib/jobPath'
-import { MONETAG_TAG, isMonetagAllowed } from '../src/lib/monetag'
+import { MONETAG_ENABLED, MONETAG_TAG, isMonetagAllowed } from '../src/lib/monetag'
 import { TOOL_INDEX, TOOLS } from '../src/lib/tools'
 import {
   PATH_ALIASES,
@@ -220,7 +220,7 @@ function headTags(head: DocumentHead): string {
     tags.push(`<script type="application/ld+json">${json}</script>`)
   }
 
-  if (head.monetag) tags.push(MONETAG_TAG)
+  if (head.monetag && MONETAG_ENABLED) tags.push(MONETAG_TAG)
 
   return tags.join('\n    ')
 }
