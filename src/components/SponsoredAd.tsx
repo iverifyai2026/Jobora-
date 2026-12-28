@@ -11,9 +11,7 @@ type Props = {
 }
 
 /**
- * One sponsored card in the job list. The slot lives inside the card, and the
- * loader runs after the slot is in the page. A page or filter change removes
- * the old loader and starts it again, so the ad renders again in the new slot.
+ * Ads are hidden for now. Restore the sponsored card to show them again.
  */
 export default function SponsoredAd({ reloadKey }: Props) {
   const slotRef = useRef<HTMLDivElement>(null)
