@@ -56,72 +56,18 @@ language sql
 stable
 security definer
 set search_path = jobora, public
-as $$
+set statement_timeout = '30s'
+-- The city joins are cheap with the real filter values and very expensive
+-- with a generic plan, so every call plans for the values it is given.
+set plan_cache_mode = 'force_custom_plan'
+as $function$
   with f as (
     select coalesce(p_filters, '{}'::jsonb) as j
   ),
-  scoped as (
-    select
-      j.*,
-      case
-        when position('engineer' in lower(j.title)) > 0 or position('developer' in lower(j.title)) > 0
-          or position('devops' in lower(j.title)) > 0 or position('architect' in lower(j.title)) > 0
-          or position('programmer' in lower(j.title)) > 0 or position('software' in lower(j.title)) > 0
-          or position('backend' in lower(j.title)) > 0 or position('frontend' in lower(j.title)) > 0
-          or position('full-stack' in lower(j.title)) > 0 or position('fullstack' in lower(j.title)) > 0
-          or position('qa ' in lower(j.title)) > 0 or position('tester' in lower(j.title)) > 0 then 'Engineering'
-        when position('designer' in lower(j.title)) > 0 or position('ux ' in lower(j.title)) > 0
-          or position('ui/ux' in lower(j.title)) > 0 or position('graphic design' in lower(j.title)) > 0 then 'Design'
-        when position('product manager' in lower(j.title)) > 0 or position('product owner' in lower(j.title)) > 0
-          or position('product lead' in lower(j.title)) > 0 or position('product director' in lower(j.title)) > 0 then 'Product'
-        when position('data' in lower(j.title)) > 0 or position('machine learning' in lower(j.title)) > 0
-          or position('analyst' in lower(j.title)) > 0 or position('scientist' in lower(j.title)) > 0
-          or position('analytics' in lower(j.title)) > 0 then 'Data'
-        when position('sales' in lower(j.title)) > 0 or position('account executive' in lower(j.title)) > 0
-          or position('business development' in lower(j.title)) > 0 or position('sdr' in lower(j.title)) > 0 then 'Sales'
-        when position('marketing' in lower(j.title)) > 0 or position('growth' in lower(j.title)) > 0
-          or position('content' in lower(j.title)) > 0 or position('seo' in lower(j.title)) > 0
-          or position('brand' in lower(j.title)) > 0 or position('social media' in lower(j.title)) > 0
-          or position('communications' in lower(j.title)) > 0 then 'Marketing'
-        when position('financ' in lower(j.title)) > 0 or position('accountant' in lower(j.title)) > 0
-          or position('accounting' in lower(j.title)) > 0 or position('audit' in lower(j.title)) > 0
-          or position('treasury' in lower(j.title)) > 0 or position('tax ' in lower(j.title)) > 0 then 'Finance'
-        when position('operations' in lower(j.title)) > 0 or position('support' in lower(j.title)) > 0
-          or position('success' in lower(j.title)) > 0 or position('recruit' in lower(j.title)) > 0
-          or position('talent' in lower(j.title)) > 0 or position('human resources' in lower(j.title)) > 0
-          or position('logistics' in lower(j.title)) > 0 or position('coordinator' in lower(j.title)) > 0
-          or position('administrator' in lower(j.title)) > 0 or position('manager' in lower(j.title)) > 0
-          or position('specialist' in lower(j.title)) > 0 or position('officer' in lower(j.title)) > 0
-          or position('technician' in lower(j.title)) > 0 or position('agent' in lower(j.title)) > 0 then 'Operations'
-        else null
-      end as role_derived,
-      case
-        when position('staff ' in lower(j.title)) > 0 or position('principal' in lower(j.title)) > 0
-          or position('director' in lower(j.title)) > 0 or position('head of' in lower(j.title)) > 0
-          or position('vp ' in lower(j.title)) > 0 then 'Staff'
-        when position('senior' in lower(j.title)) > 0 or position('sr.' in lower(j.title)) > 0
-          or position('sr ' in lower(j.title)) > 0 or position('lead' in lower(j.title)) > 0 then 'Senior'
-        when position('junior' in lower(j.title)) > 0 or position('intern' in lower(j.title)) > 0
-          or position('entry' in lower(j.title)) > 0 or position('graduate' in lower(j.title)) > 0
-          or position('trainee' in lower(j.title)) > 0 or position('apprentice' in lower(j.title)) > 0 then 'Junior'
-        else null
-      end as seniority_derived,
-      case
-        when j.employment_type is null then null
-        when position('intern' in lower(j.employment_type)) > 0 then 'Internship'
-        when position('part' in lower(j.employment_type)) > 0 then 'Part-time'
-        when position('contract' in lower(j.employment_type)) > 0
-          or position('temporary' in lower(j.employment_type)) > 0
-          or position('freelance' in lower(j.employment_type)) > 0 then 'Contract'
-        when position('full' in lower(j.employment_type)) > 0 then 'Full-time'
-        else null
-      end as employment_derived,
-      case
-        when j.work_arrangement = 'remote' then 'Remote'
-        when j.work_arrangement = 'hybrid' then 'Hybrid'
-        when j.work_arrangement is null then null
-        else 'On-site'
-      end as work_derived
+  -- Every filter that does not depend on the map window. The labels are stored
+  -- columns, so this step is a plain comparison.
+  matched as (
+    select j.*
     from jobora.jobs j, f
     where (f.j->>'q' is null
            or j.title ilike f.j->>'q'
@@ -129,35 +75,59 @@ as $$
            or j.city ilike f.j->>'q')
       and (f.j->>'country' is null or j.country = f.j->>'country')
       and (f.j->>'hiring_now' is null or j.stale = false)
+      and (f.j->>'role' is null or j.role_derived = f.j->>'role')
+      and (f.j->>'work_type' is null or j.work_derived = f.j->>'work_type')
+      and (f.j->>'employment_type' is null or j.employment_derived = f.j->>'employment_type')
   ),
-  filtered as (
-    select s.*
-    from scoped s, f
-    where (f.j->>'role' is null or s.role_derived = f.j->>'role')
-      and (f.j->>'work_type' is null or s.work_derived = f.j->>'work_type')
-      and (f.j->>'employment_type' is null or s.employment_derived = f.j->>'employment_type')
+  -- A role whose feed gave a city but no coordinates takes the position of its
+  -- own city from the GeoNames list, so the map draws it where it is instead of
+  -- leaving it out. The join is a single indexed lookup per role.
+  located as (
+    select
+      m.*,
+      case
+        when m.lat is not null and m.lng is not null then m.lat
+        else cp.lat
+      end as placed_lat,
+      case
+        when m.lat is not null and m.lng is not null then m.lng
+        else cp.lng
+      end as placed_lng,
+      case
+        when m.lat is not null and m.lng is not null then 'job-record'
+        when cp.lat is not null then 'city-record'
+        else 'unresolved'
+      end as location_source
+    from matched m
+    left join lateral (
+      select c.lat, c.lng
+      from jobora.city_points c
+      where c.name = lower(btrim(m.city))
+        and c.country = upper(coalesce(m.country, ''))
+      limit 1
+    ) cp on true
   ),
   totals as (
     select
       count(*)::int as total,
-      count(*) filter (where lat is null or lng is null)::int as unresolved
-    from filtered
+      count(*) filter (where placed_lat is null or placed_lng is null)::int as unresolved
+    from located
   ),
   paged as (
-    select f2.*
-    from filtered f2, f
-    where f2.lat is not null
-      and f2.lng is not null
+    select l.*
+    from located l, f
+    where l.placed_lat is not null
+      and l.placed_lng is not null
       and (f.j->>'south' is null
-           or f2.lat between (f.j->>'south')::double precision and (f.j->>'north')::double precision)
+           or l.placed_lat between (f.j->>'south')::double precision and (f.j->>'north')::double precision)
       and (f.j->>'west' is null
            or case
                 when (f.j->>'west')::double precision <= (f.j->>'east')::double precision
-                  then f2.lng between (f.j->>'west')::double precision and (f.j->>'east')::double precision
-                else f2.lng >= (f.j->>'west')::double precision
-                  or f2.lng <= (f.j->>'east')::double precision
+                  then l.placed_lng between (f.j->>'west')::double precision and (f.j->>'east')::double precision
+                else l.placed_lng >= (f.j->>'west')::double precision
+                  or l.placed_lng <= (f.j->>'east')::double precision
               end)
-    order by f2.posted_at desc nulls last
+    order by l.posted_at desc nulls last
     limit greatest(1, least(5000, coalesce(p_limit, 2500)))
   )
   select jsonb_build_object(
@@ -170,17 +140,22 @@ as $$
             'employer', p.employer,
             'city', p.city,
             'country', p.country,
-            'lat', p.lat,
-            'lng', p.lng,
-            'work_arrangement', p.work_arrangement,
-            'employment_type', p.employment_type,
+            -- Five decimals is about one metre: enough for a marker, and
+            -- shorter on the wire than a double's full 17 digits.
+            'lat', round(p.placed_lat::numeric, 5),
+            'lng', round(p.placed_lng::numeric, 5),
+            -- 'job-record' means the posting gave this point. 'city-record'
+            -- means the point is the middle of the posting's city.
+            'location_source', p.location_source,
             'pay_min', p.pay_min,
             'pay_max', p.pay_max,
             'pay_currency', p.pay_currency,
             'pay_interval', p.pay_interval,
-            'apply_url', p.apply_url,
-            'posting_url', p.posting_url,
-            'posted_at', p.posted_at,
+            -- One link only: the apply URL, or the posting URL when there is no
+            -- apply URL. The raw work arrangement and employment type are not
+            -- sent because the derived labels below replace them.
+            'apply_url', coalesce(p.apply_url, p.posting_url),
+            'posted_at', to_char(p.posted_at, 'YYYY-MM-DD'),
             'stale', p.stale,
             'role', p.role_derived,
             'seniority', p.seniority_derived,
@@ -196,7 +171,7 @@ as $$
     'total', (select total from totals),
     'unresolvedCount', (select unresolved from totals)
   );
-$$;
+$function$;
 
 -- The sync's read side: resumable cursors plus the month's spent records.
 create or replace function public.jobora_api_sync_read(p_month text)

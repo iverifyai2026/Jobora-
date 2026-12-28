@@ -1,5 +1,87 @@
-# Jobora-
-AI job platform 
+<p align="center"><img src="public/logo.svg" alt="Jobora logo" width="80" height="80"></p>
+<h1 align="center">Jobora</h1>
+<p align="center"><strong>Discover jobs around the world, one place at a time.</strong><br>Explore opportunities on a map, search by location, or browse them in a list.</p>
+<p align="center"><a href="https://tryjobora.com/">Explore Jobora</a> · <a href="#getting-started">Get started</a> · <a href="#documentation">Documentation</a> · <a href="#project-structure">Project structure</a></p>
+<p align="center">
+<a href="https://react.dev/"><img src="https://img.shields.io/badge/React-18-087EA4?style=flat-square&amp;logo=react&amp;logoColor=white" alt="React 18"></a>
+<a href="https://www.typescriptlang.org/"><img src="https://img.shields.io/badge/TypeScript-5-3178C6?style=flat-square&amp;logo=typescript&amp;logoColor=white" alt="TypeScript 5"></a>
+<a href="https://vite.dev/"><img src="https://img.shields.io/badge/Vite-5-646CFF?style=flat-square&amp;logo=vite&amp;logoColor=white" alt="Vite 5"></a>
+<a href="https://maplibre.org/"><img src="https://img.shields.io/badge/MapLibre-5-396CB2?style=flat-square&amp;logo=maplibre&amp;logoColor=white" alt="MapLibre GL 5"></a>
+<a href="https://supabase.com/"><img src="https://img.shields.io/badge/Supabase-Auth%20%2B%20Postgres-168855?style=flat-square&amp;logo=supabase&amp;logoColor=white" alt="Supabase Auth and Postgres"></a>
+<a href="https://workers.cloudflare.com/"><img src="https://img.shields.io/badge/Cloudflare-Workers-F38020?style=flat-square&amp;logo=cloudflare&amp;logoColor=white" alt="Cloudflare Workers"></a>
+</p>
+
+---
+
+## Explore Jobora
+
+Jobora brings job discovery to an interactive map. Search and filter listings, explore locations, or switch to list view. Listings without map coordinates remain available in the list.
+
+- **Map and list:** Browse opportunities by location and move between map and list views.
+- **Search and filters:** Narrow listings by role, country, work type and more.
+- **Job data:** Ingest and maintain listings from Headcount Labs and freehire.
+- **Accounts:** Sign in using Supabase Auth.
+
+## Quick navigation
+
+| Start here | Build and operate |
+| --- | --- |
+| [Getting started](#getting-started) | [Project structure](#project-structure) |
+| [Technology stack](#technology-stack) | [Headcount Labs ingestion](#job-ingestion-headcount-labs) |
+| [Accounts and sign-in](#accounts-and-sign-in) | [freehire ingestion](#job-ingestion-freehire) |
+| [Reading the database](#reading-the-database) | [Pages and search indexing](#pages-and-search-indexing) |
+
+## Technology stack
+
+| Area | Technologies |
+| --- | --- |
+| Application | React, TypeScript and Vite |
+| Maps | MapLibre GL |
+| Data and authentication | SQLite, PostgreSQL, Supabase and Supabase Auth |
+| Server and deployment | Node.js and Cloudflare Workers |
+| Interface | Lucide React and Framer Motion |
+
+## Getting started
+
+**Prerequisites:** Node.js 24 and npm. Node 24 is used by the ingestion and local API scripts for native TypeScript and SQLite support.
+
+```bash
+git clone https://github.com/iverifyai2026/Jobora-.git
+cd Jobora-
+npm ci
+```
+
+Start the app with bundled demonstration data:
+
+```bash
+VITE_JOBORA_API_URL=demo npm run dev
+```
+
+Open **http://localhost:3000**. For Windows PowerShell, use `$env:VITE_JOBORA_API_URL="demo"; npm run dev` instead. For real job data, see [Reading the database](#reading-the-database). Ingestion and cloud deployment need additional configuration described below.
+
+> **Security:** Keep API keys, database credentials and Supabase service-role keys out of the repository and browser. Use environment variables or a secret store.
+
+## Project structure
+
+| Path | Purpose |
+| --- | --- |
+| [`src/`](src/) | React application, map, pages and client utilities |
+| [`api/`](api/) | Local job-reading API |
+| [`ingest/`](ingest/) | Job ingestion and synchronization scripts |
+| [`supabase/`](supabase/) | Database SQL and functions |
+| [`worker/`](worker/) | Cloudflare Worker and page rendering |
+| [`public/`](public/) | Static assets |
+
+## Documentation
+
+- [Headcount Labs ingestion](#job-ingestion-headcount-labs)
+  - [Commands](#commands) · [Environment](#environment) · [Supabase](#cloud-copy-supabase) · [Cloudflare Worker](#cloudflare-worker-database-path)
+- [freehire ingestion](#job-ingestion-freehire)
+- [Accounts and sign-in](#accounts-and-sign-in)
+- [Reading the database](#reading-the-database)
+- [Pages and search indexing](#pages-and-search-indexing)
+
+---
 
 ## Job ingestion (Headcount Labs)
 
@@ -129,6 +211,19 @@ the schema PostgREST exposes:
 The Worker only requires `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`. Apply the SQL
 once per project (dashboard SQL editor, or paste `supabase/rpc.sql`), then:
 
+City positions: some feeds give a city but no latitude and longitude. `supabase/city-points.sql`
+creates the table that holds the position of each city, and this one command fills it from the
+free GeoNames city list (public data, credited on the map):
+
+```bash
+node ingest/cityPoints.ts
+```
+
+`jobora_api_jobs` then gives such a role the centre of its city and marks the row
+`city-record`, so the map draws it where it is.
+
+Then:
+
 ```bash
 npx wrangler secret put SUPABASE_URL                 # https://<ref>.supabase.co
 npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY    # service_role or sb_secret_… key
@@ -250,11 +345,16 @@ npm run api     # http://0.0.0.0:8787
 | --- | --- |
 | `GET /health` | Stored jobs, how many have coordinates, database path |
 | `GET /jobs?bbox=w,s,e,n&zoom=&limit=` | Jobs inside the viewport (`limit` ≤ 5000, default 2500) |
+| `GET /jobs?list=true&limit=` | Newest matches anywhere, with or without coordinates (`limit` ≤ 300) |
 
 `/jobs` also accepts `q`, `country`, `role`, `workType`, `employmentType` and
 `hiringNow=true`. It returns `{ jobs, total, unresolvedCount }`, where `total` counts every
 match for the filters (inside or outside the viewport) and `unresolvedCount` counts matches
 with no coordinates.
+
+The list view on the map asks with `list=true`: the globe can only draw a role that has
+coordinates, so the list takes every match and shows the unmapped ones too. The Worker
+answers it with `jobora_api_job_list`, which `supabase/jobs-list.sql` creates.
 
 The dev server proxies `/api` to it, so `npm run dev` + `npm run api` shows live jobs with
 no configuration. `VITE_JOBORA_API_URL` overrides the target (set it to `demo` to run on
@@ -265,3 +365,41 @@ those filters correctly return nothing. Role and employment type are derived fro
 listing's own title and employer-supplied type; a listing that matches no family keeps a
 null role rather than a guessed one. Country codes are expanded to English names with
 `Intl.DisplayNames`.
+
+## Pages and search indexing
+
+Every public page has its own address, title, description and page text, so a
+search engine can index it on its own:
+
+| Address | Page |
+| --- | --- |
+| `/home` | The job map. The root `/` shows the same page. |
+| `/lists` | The map with the job list open |
+| `/howitworks` | How it works |
+| `/aboutus` | About us |
+| `/blog` | Blog |
+| `/pricing` | Pricing |
+| `/privacy` | Privacy policy |
+| `/terms` | Terms of service |
+| `/jobs/<city>` | One page per city: `/jobs/london`, `/jobs/berlin`, … |
+| `/blog/<id>` | One page per published blog post |
+
+`src/lib/seoPages.ts` holds the copy for these pages. The client renders it, and
+`worker/pages.ts` puts the same words into the built `index.html` for each
+address, with a canonical link, Open Graph tags, JSON-LD and the page text
+inside `#root`. React replaces that text when the app mounts, so a visitor sees
+the app and a crawler sees the page.
+
+`src/lib/cityPages.ts` builds the city pages from `src/data/cities.ts`, so every
+city the map knows has a page. The Worker (`worker/cityPage.ts`) asks the read
+API for the roles pinned in the city and writes them into the page as text.
+`worker/blogPage.ts` reads one published post from the `articles` table and
+writes the post into its own page. The sitemap lists the fixed pages, every city
+page and every published post.
+
+`/robots.txt` and `/sitemap.xml` come from the Worker too. The pages behind an
+account (`/dashboard`, `/admin`, `/login`, `/signup`) answer with
+`x-robots-tag: noindex`. An unknown address answers with a real 404, so it is
+not indexed as a second copy of the map. Old addresses (`/about`,
+`/how-it-works`, `/map`, `/list`) redirect with a 301 to the page that replaced
+them. `SITE_ORIGIN` in `src/lib/seoPages.ts` is the one host in these links.

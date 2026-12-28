@@ -1,21 +1,30 @@
 import { useEffect, useRef, useState } from 'react'
+import { CircleDollarSign, FileText, Globe, Info, List, Menu, PenLine, ShieldCheck, Wrench, X } from 'lucide-react'
 import { useRouter } from '../lib/router'
+import { Button } from './ui'
 
 export const SITE_PAGES = [
-  { path: '/how-it-works', label: 'How it works' },
-  { path: '/about', label: 'About us' },
-  { path: '/blog', label: 'Blog' },
-  { path: '/pricing', label: 'Pricing' },
+  { path: '/lists', label: 'Job list', icon: List },
+  { path: '/howitworks', label: 'How it works', icon: Globe },
+  { path: '/aboutus', label: 'About us', icon: Info },
+  { path: '/blog', label: 'Blog', icon: FileText },
+  { path: '/pricing', label: 'Pricing', icon: CircleDollarSign },
+  { path: '/tools', label: 'Tools', icon: Wrench },
 ] as const
 
 /** Legal pages sit under a divider, so the main menu stays short. */
 const LEGAL_PAGES = [
-  { path: '/privacy', label: 'Privacy policy' },
-  { path: '/terms', label: 'Terms of service' },
+  { path: '/privacy', label: 'Privacy policy', icon: ShieldCheck },
+  { path: '/terms', label: 'Terms of service', icon: PenLine },
 ] as const
 
+type Props = {
+  /** Show the label beside the icon, as a dark pill button. */
+  withLabel?: boolean
+}
+
 /** Menu button in the top right that opens the site pages. */
-export default function SiteMenu() {
+export default function SiteMenu({ withLabel = false }: Props) {
   const { navigate } = useRouter()
   const [open, setOpen] = useState(false)
   const wrapRef = useRef<HTMLDivElement>(null)
@@ -38,19 +47,19 @@ export default function SiteMenu() {
 
   return (
     <div className="site-menu-wrap" ref={wrapRef}>
-      <button
-        type="button"
-        className="menu-btn"
+      <Button
+        variant="secondary"
+        size="sm"
+        className={`menu-btn${withLabel ? ' menu-btn--pill' : ''}${open ? ' is-open' : ''}`}
         onClick={() => setOpen((prev) => !prev)}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label="Open site menu"
         title="Menu"
+        icon={open ? <X size={18} /> : <Menu size={18} />}
       >
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-          <path d="M4 7h16M4 12h16M4 17h16" />
-        </svg>
-      </button>
+        {withLabel ? 'Menu' : undefined}
+      </Button>
 
       {open && (
         <div className="site-menu" role="menu">
@@ -65,6 +74,7 @@ export default function SiteMenu() {
                 navigate(page.path)
               }}
             >
+              <page.icon size={15} aria-hidden="true" />
               {page.label}
             </button>
           ))}
@@ -80,6 +90,7 @@ export default function SiteMenu() {
                 navigate(page.path)
               }}
             >
+              <page.icon size={15} aria-hidden="true" />
               {page.label}
             </button>
           ))}

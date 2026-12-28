@@ -1,205 +1,27 @@
 import { useEffect, useState } from 'react'
-import { articleDate, listArticles } from '../lib/articles'
-import { SUPPORT_EMAIL } from '../lib/contact'
+import { ArrowUpRight, CalendarDays, Check, FileText, TriangleAlert } from 'lucide-react'
+import ArticleBody from '../components/ArticleBody'
+import SiteFooter from '../components/SiteFooter'
+import SiteHeader from '../components/SiteHeader'
+import { Button, Chip, EmptyState, Skeleton, StaggerGroup, StaggerItem } from '../components/ui'
+import { articleDate, articlePath, listArticles } from '../lib/articles'
 import type { Article, ArticleSection } from '../lib/articles'
 import { useRouter } from '../lib/router'
+import { pageForKey } from '../lib/seoPages'
 
 type Slug = ArticleSection | 'pricing'
 
-type Content = {
-  eyebrow: string
-  title: string
-  intro: string
-  points: { heading: string; text: string }[]
-}
-
-const CONTENT: Record<Slug, Content> = {
-  'how-it-works': {
-    eyebrow: 'How it works',
-    title: 'Find a role on the map.',
-    intro: 'Jobora shows open roles on a world map. Move the map to the place you want to work.',
-    points: [
-      { heading: '1. Move the map', text: 'The map loads the roles inside the area you see. Zoom in for a city.' },
-      { heading: '2. Filter the roles', text: 'Use the filter card to pick a role, work type or industry.' },
-      { heading: '3. Open a city', text: 'Tap a city card to see every role in that city.' },
-      { heading: '4. Apply', text: 'Create a free account to unlock the company details and the application link.' },
-    ],
-  },
-  about: {
-    eyebrow: 'About us',
-    title: 'A job map, not a job board.',
-    intro:
-      'Jobora puts open roles on a map, so you can see where the work is before you read a single job title.',
-    points: [
-      { heading: 'Place first', text: 'Most job sites start with a title. Jobora starts with a place.' },
-      { heading: 'Clear data', text: 'We show the city, the company and the hiring status on the map itself.' },
-      { heading: 'No noise', text: 'No feeds, no ads and no messages from recruiters.' },
-    ],
-  },
-  blog: {
-    eyebrow: 'Blog',
-    title: 'Notes on work and place.',
-    intro: 'We write about the cities that hire, the roles that move, and how to read a job map.',
-    points: [
-      { heading: 'Coming soon', text: 'The first posts are in progress. Check back here.' },
-      { heading: 'In the meantime', text: 'Open the map and look at the cities near you.' },
-    ],
-  },
-  pricing: {
-    eyebrow: 'Pricing',
-    title: 'Free to join.',
-    intro: 'A Jobora account costs nothing. There is no card and no trial.',
-    points: [
-      { heading: 'Free account', text: 'See every role, the company details and the application link.' },
-      { heading: 'No card', text: 'We never ask for payment details.' },
-      { heading: 'No limits', text: 'Browse as many cities and roles as you need.' },
-    ],
-  },
-  privacy: {
-    eyebrow: 'Privacy policy',
-    title: 'Your data, in plain words.',
-    intro:
-      'This page says what Jobora collects, why it collects it, and how you can remove it. Last updated 22 December 2026.',
-    points: [
-      {
-        heading: 'What we collect',
-        text: 'Your name and email address when you create an account. If you sign in with Google or LinkedIn, your name, email address and profile picture from that account. The CV summary you type on your dashboard: target role, years of experience, headline, skills, country, work type and employment type. The messages you send us by email.'
-      },
-      {
-        heading: 'Why we collect it',
-        text: 'The account lets you unlock company details and application links. The CV summary picks the roles and the map filters we show you. Your messages tell us what to fix.',
-      },
-      {
-        heading: 'Sign in with Google',
-        text: 'When you choose Continue with Google, Google confirms who you are and sends us your name, email address and profile picture. We use this data only to sign you in and run your account. We do not post for you, read your contacts or messages, or sell or share this data. We use data from Google APIs under the Google API Services User Data Policy, including the Limited Use requirements.',
-      },
-      {
-        heading: 'Sign in with LinkedIn',
-        text: 'When you choose Continue with LinkedIn, LinkedIn confirms who you are and sends us your name, email address and profile picture. We use this data only to sign you in and run your account. We do not post for you, read your connections or messages, or sell or share this data. LinkedIn data is used only for sign-in, in line with the LinkedIn API Terms of Use.',
-      },
-      {
-        heading: 'Sign in with Yahoo',
-        text: 'Yahoo sign-in is not available yet. If we add Continue with Yahoo, Yahoo will send us your name, email address and profile picture. We will use them only to sign you in and run your account. We will not read your Yahoo Mail, contacts or messages, post for you, or sell or share this data.',
-      },
-      {
-        heading: 'Where it is stored',
-        text: 'Accounts, sign-in and your CV summary live in Supabase, our database and sign-in provider. Google and LinkedIn confirm your identity when you use their sign-in buttons. The site runs on Cloudflare.'
-      },
-      {
-        heading: 'What stays on your device',
-        text: 'Your browser keeps your sign-in session, a copy of your CV summary and the job you last opened. Clear your browser data to remove them.',
-      },
-      {
-        heading: 'What we never do',
-        text: 'We do not sell your data. We do not show ads. We do not send your CV summary to employers. You apply to a role yourself, on the employer site.',
-      },
-      {
-        heading: 'Remove access',
-        text: 'You can revoke Jobora\'s access at any time in your provider account: Google Account settings (Security, then Third-party apps and services), or LinkedIn settings (Data privacy, then Permitted services). Remove Jobora from the list. This stops future sign-in with that provider. It does not delete your Jobora account. If we add Yahoo sign-in, you can remove it in Yahoo Account Security, then Third-party connections.',
-      },
-      {
-        heading: 'Delete your data',
-        text: `To get a copy of your data, correct it, or delete your Jobora account and its CV summary, write to ${SUPPORT_EMAIL} from the email address on your account. We delete your account data within 30 days and confirm by email.`,
-      },
-      {
-        heading: 'Age',
-        text: 'Jobora is for people aged 16 and over. We do not knowingly keep data from a younger child. Write to us and we remove it.',
-      },
-      {
-        heading: 'Changes',
-        text: 'If this policy changes, we update the date at the top of this page. A large change gets a note on the dashboard.',
-      },
-      { heading: 'Contact', text: `Questions about privacy: ${SUPPORT_EMAIL}.` },
-    ],
-  },
-  terms: {
-    eyebrow: 'Terms of service',
-    title: 'The rules of use.',
-    intro:
-      'These terms cover your use of Jobora. By creating an account or using the site, you agree to them. Last updated 12 December 2026.',
-    points: [
-      {
-        heading: 'The service',
-        text: 'Jobora is a free map of open roles. We show listings from other companies. We are not the employer and we do not take part in hiring.',
-      },
-      {
-        heading: 'Your account',
-        text: 'Use one account per person and give a real email address. Keep your password private. You are responsible for what happens under your account.',
-      },
-      {
-        heading: 'Acceptable use',
-        text: 'Do not copy the site in bulk, scrape it with robots, break its security, or use it for anything illegal. Do not post content that is false, hateful or belongs to someone else.',
-      },
-      {
-        heading: 'Job listings',
-        text: 'Listings come from third-party data. A role can close, change or be filled without notice. Check the details on the employer site before you apply.',
-      },
-      {
-        heading: 'Applications',
-        text: 'You apply on the employer site, under that employer’s own terms. We do not see your application and we cannot change its result.',
-      },
-      {
-        heading: 'Content you send',
-        text: 'Feedback and messages you send us may be used to improve Jobora. Do not send secrets or private data about other people.',
-      },
-      {
-        heading: 'Availability',
-        text: 'We work to keep Jobora online, but we do not promise that it never stops. We may change or pause a feature.',
-      },
-      {
-        heading: 'Ending use',
-        text: 'You may stop using Jobora at any time. We may close an account that breaks these terms. You can ask us to delete your data.',
-      },
-      {
-        heading: 'Liability',
-        text: 'Jobora is provided as it is. To the extent the law allows, we are not liable for a lost role, a lost application or a decision an employer makes.',
-      },
-      {
-        heading: 'Changes to these terms',
-        text: 'We may update these terms. The date at the top of this page shows the current version. Continued use means you accept the new version.',
-      },
-      { heading: 'Contact', text: `Questions about these terms: ${SUPPORT_EMAIL}.` },
-    ],
-  },
-}
-
-/** Render an article body: blank lines split paragraphs, "## " makes a heading, "- " makes a list. */
-function ArticleBody({ body }: { body: string }) {
-  const blocks = body
-    .split(/\n{2,}/)
-    .map((block) => block.trim())
-    .filter(Boolean)
-
-  return (
-    <div className="site-article-body">
-      {blocks.map((block, index) => {
-        if (block.startsWith('## ')) {
-          return <h3 key={index}>{block.slice(3).trim()}</h3>
-        }
-        const lines = block.split('\n').map((line) => line.trim())
-        if (lines.every((line) => line.startsWith('- '))) {
-          return (
-            <ul key={index}>
-              {lines.map((line, item) => (
-                <li key={item}>{line.slice(2).trim()}</li>
-              ))}
-            </ul>
-          )
-        }
-        return <p key={index}>{block}</p>
-      })}
-    </div>
-  )
-}
-
 export default function SitePage({ slug }: { slug: Slug }) {
   const { navigate } = useRouter()
-  const content = CONTENT[slug]
+  // The copy lives in src/lib/seoPages.ts, where the Worker reads the same
+  // words for the page title, the description and the text a crawler sees.
+  const content = pageForKey(slug)
   const section: ArticleSection | null = slug === 'pricing' ? null : slug
 
   const [articles, setArticles] = useState<Article[]>([])
-  const [articlesFor, setArticlesFor] = useState<ArticleSection | null>(null)
   const [articlesState, setArticlesState] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle')
+  // Drafts stay out of the public blog list, so every card opens a live post.
+  const blogPosts = articles.filter((article) => article.published)
 
   useEffect(() => {
     if (!section) return
@@ -209,7 +31,6 @@ export default function SitePage({ slug }: { slug: Slug }) {
       .then((rows) => {
         if (cancelled) return
         setArticles(rows)
-        setArticlesFor(section)
         setArticlesState('ready')
       })
       .catch((reason: unknown) => {
@@ -224,49 +45,104 @@ export default function SitePage({ slug }: { slug: Slug }) {
 
   return (
     <div className="site-page">
-      <div className="site-page-inner">
-        <a className="brand site-page-brand" href="/" aria-label="Jobora home">
-          <span className="brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6">
-              <circle cx="12" cy="12" r="9" />
-              <path d="M3 12h18M12 3c2.6 2.6 2.6 15.4 0 18M12 3c-2.6 2.6-2.6 15.4 0 18" />
-            </svg>
-          </span>
-          <span className="brand-name">jobora</span>
-        </a>
+      <SiteHeader />
 
-        <p className="site-page-eyebrow">{content.eyebrow}</p>
-        <h1 className="site-page-title">{content.title}</h1>
-        <p className="site-page-intro">{content.intro}</p>
+      <div className="site-page-inner">
+        <section className="site-hero ui-card">
+          <p className="site-page-eyebrow">{content.eyebrow}</p>
+          <h1 className="site-page-title">{content.title}</h1>
+          <p className="site-page-intro">{content.intro}</p>
+        </section>
 
         <ul className="site-page-points">
           {content.points.map((point) => (
             <li key={point.heading}>
-              <strong>{point.heading}</strong>
-              <span>{point.text}</span>
+              <span className="site-point-icon" aria-hidden="true">
+                <Check size={15} />
+              </span>
+              <div className="site-point-copy">
+                <strong>{point.heading}</strong>
+                <span>{point.text}</span>
+              </div>
             </li>
           ))}
         </ul>
 
-        {section && (articlesFor !== section || (articlesState === 'loading' && articles.length === 0)) && articlesState !== 'error' && (
-          <p className="site-page-note" role="status">
-            Loading articles…
-          </p>
+        {section && articlesState === 'loading' && articles.length === 0 && (
+          <div className="site-articles" role="status">
+            <span className="sr-only">Loading articles…</span>
+            {[0, 1, 2].map((index) => (
+              <div className="site-article site-article-skeleton" key={index} aria-hidden="true">
+                <Skeleton width={120} height={10} />
+                <Skeleton width="62%" height={18} />
+                <Skeleton width="90%" height={12} />
+                <Skeleton width="42%" height={12} />
+              </div>
+            ))}
+          </div>
         )}
 
         {section && articlesState === 'error' && (
-          <p className="site-page-note">Could not load the articles now. Reload the page to try again.</p>
+          <EmptyState tone="error" icon={<TriangleAlert size={20} />}>
+            Could not load the articles now. Reload the page to try again.
+          </EmptyState>
         )}
 
-        {section && articlesFor === section && articlesState === 'ready' && articles.length > 0 && (
+        {section === 'blog' && articlesState === 'ready' && blogPosts.length === 0 && (
+          <EmptyState icon={<FileText size={20} />}>No posts yet. Check back soon.</EmptyState>
+        )}
+
+        {/* A blog post has its own address and page, so the blog lists links. */}
+        {section === 'blog' && blogPosts.length > 0 && (
+          <StaggerGroup as="section" className="site-articles site-blog-grid" aria-label="Blog posts">
+            {blogPosts.map((article, index) => (
+              <StaggerItem key={article.id} index={index}>
+              <a
+                className="site-article site-article-link"
+                href={articlePath(article.id)}
+                onClick={(event) => {
+                  event.preventDefault()
+                  navigate(articlePath(article.id))
+                }}
+              >
+                {article.image_url && (
+                  <img className="site-article-thumb" src={article.image_url} alt="" loading="lazy" />
+                )}
+                <p className="site-article-date">
+                  <CalendarDays size={13} aria-hidden="true" />
+                  {articleDate(article.created_at)}
+                  {!article.published && (
+                    <Chip tone="accent" className="site-article-draft">
+                      Draft
+                    </Chip>
+                  )}
+                </p>
+                <h2 className="site-article-title">{article.title}</h2>
+                {article.summary && <p className="site-article-summary">{article.summary}</p>}
+                <span className="site-article-arrow" aria-hidden="true">
+                  <ArrowUpRight size={16} />
+                </span>
+              </a>
+              </StaggerItem>
+            ))}
+          </StaggerGroup>
+        )}
+
+        {section && section !== 'blog' && articles.length > 0 && (
           <section className="site-articles" aria-label={`${content.eyebrow} articles`}>
             {articles.map((article) => (
               <article className="site-article" key={article.id}>
                 <p className="site-article-date">
+                  <CalendarDays size={13} aria-hidden="true" />
                   {articleDate(article.created_at)}
-                  {!article.published && <span className="site-article-draft">Draft</span>}
+                  {!article.published && (
+                    <Chip tone="accent" className="site-article-draft">
+                      Draft
+                    </Chip>
+                  )}
                 </p>
                 <h2 className="site-article-title">{article.title}</h2>
+                {article.image_url && <img className="site-article-hero" src={article.image_url} alt={article.title} />}
                 {article.summary && <p className="site-article-summary">{article.summary}</p>}
                 <ArticleBody body={article.body} />
               </article>
@@ -274,21 +150,11 @@ export default function SitePage({ slug }: { slug: Slug }) {
           </section>
         )}
 
-        <button type="button" className="site-page-cta" onClick={() => navigate('/')}>
+        <Button variant="primary" size="lg" className="site-page-cta" onClick={() => navigate('/home')}>
           Back to the map
-        </button>
+        </Button>
 
-        <footer className="site-page-foot">
-          <button type="button" onClick={() => navigate('/privacy')}>
-            Privacy policy
-          </button>
-          <span aria-hidden="true">·</span>
-          <button type="button" onClick={() => navigate('/terms')}>
-            Terms of service
-          </button>
-          <span aria-hidden="true">·</span>
-          <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>
-        </footer>
+        <SiteFooter />
       </div>
     </div>
   )

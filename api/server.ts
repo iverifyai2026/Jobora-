@@ -13,6 +13,7 @@ import { DatabaseSync } from 'node:sqlite'
  *   GET /health
  *   GET /jobs?bbox=west,south,east,north&zoom=&limit=
  *       &q=&country=&role=&workType=&employmentType=&hiringNow=
+ *   GET /jobs?list=true&limit=            newest matches anywhere, mapped or not
  *
  * Every row it returns is a real listing. Where Headcount Labs publishes no
  * value, the field is null rather than guessed: unknown seniority, industry,
@@ -312,8 +313,11 @@ function handleJobs(url: URL): { status: number; body: unknown } {
   const total = countJobs(parsed.filters, parsed.params)
   const unresolvedCount = countJobs(parsed.filters, parsed.params, ['(lat IS NULL OR lng IS NULL)'])
 
-  const extra: string[] = ['lat IS NOT NULL', 'lng IS NOT NULL']
-  if (parsed.bbox) {
+  // The list view takes every match, so it drops the coordinate requirement
+  // and the map window. Roles with no coordinates reach the visitor there.
+  const listMode = url.searchParams.get('list') === 'true'
+  const extra: string[] = listMode ? [] : ['lat IS NOT NULL', 'lng IS NOT NULL']
+  if (!listMode && parsed.bbox) {
     extra.push('lat BETWEEN ? AND ?')
     if (parsed.bbox.west <= parsed.bbox.east) extra.push('lng BETWEEN ? AND ?')
     else extra.push('(lng >= ? OR lng <= ?)')
@@ -327,7 +331,7 @@ function handleJobs(url: URL): { status: number; body: unknown } {
 
   const rows = db
     .prepare(
-      `SELECT ${SELECT_COLUMNS} FROM jobs WHERE ${where.join(' AND ')}
+      `SELECT ${SELECT_COLUMNS} FROM jobs${where.length ? ` WHERE ${where.join(' AND ')}` : ''}
        ORDER BY posted_at DESC NULLS LAST LIMIT ?`,
     )
     .all(...params, parsed.limit) as Row[]

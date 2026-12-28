@@ -1,10 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
+import { LayoutDashboard, LogIn, LogOut, PenLine } from 'lucide-react'
 import { isAdmin } from '../lib/articles'
 import { displayName, initialsFor, useAuth } from '../lib/auth'
 import { useRouter } from '../lib/router'
+import { Button } from './ui'
+
+type Props = {
+  /** One plain Sign in link, for the compact home header. */
+  minimal?: boolean
+}
 
 /** Sign-in entry points for a visitor, or the account menu for a member. */
-export default function AccountMenu() {
+export default function AccountMenu({ minimal = false }: Props) {
   const { user, ready, signOut } = useAuth()
   const { navigate } = useRouter()
   const [open, setOpen] = useState(false)
@@ -29,14 +36,21 @@ export default function AccountMenu() {
   if (!ready) return <span className="account-placeholder" aria-hidden="true" />
 
   if (!user) {
-    return (
-      <div className="auth-actions">
-        <button type="button" className="btn-account" onClick={() => navigate('/login')}>
+    if (minimal) {
+      return (
+        <button type="button" className="home-signin-btn" onClick={() => navigate('/login')}>
           Sign in
         </button>
-        <button type="button" className="btn-account btn-account-accent" onClick={() => navigate('/signup')}>
+      )
+    }
+    return (
+      <div className="auth-actions">
+        <Button variant="ghost" size="sm" icon={<LogIn size={15} aria-hidden="true" />} onClick={() => navigate('/login')}>
+          Sign in
+        </Button>
+        <Button variant="primary" size="sm" onClick={() => navigate('/signup')}>
           Create account
-        </button>
+        </Button>
       </div>
     )
   }
@@ -72,6 +86,7 @@ export default function AccountMenu() {
               navigate('/dashboard')
             }}
           >
+            <LayoutDashboard size={15} aria-hidden="true" />
             My dashboard
           </button>
           {isAdmin(user) && (
@@ -84,6 +99,7 @@ export default function AccountMenu() {
                 navigate('/admin/articles')
               }}
             >
+              <PenLine size={15} aria-hidden="true" />
               Write articles
             </button>
           )}
@@ -97,6 +113,7 @@ export default function AccountMenu() {
               navigate('/')
             }}
           >
+            <LogOut size={15} aria-hidden="true" />
             Sign out
           </button>
         </div>

@@ -1,16 +1,7 @@
 import type { ReactNode } from 'react'
+import { ArrowLeft } from 'lucide-react'
 import { useRouter } from '../lib/router'
-
-function BrandMark() {
-  return (
-    <span className="brand-mark auth-brand-mark" aria-hidden="true">
-      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6">
-        <circle cx="12" cy="12" r="9" />
-        <path d="M3 12h18M12 3c2.6 2.6 2.6 15.4 0 18M12 3c-2.6 2.6-2.6 15.4 0 18" />
-      </svg>
-    </span>
-  )
-}
+import { BrandMark, Button } from './ui'
 
 /**
  * Shared frame for every auth screen: the Jobora brand panel on the left and
@@ -24,7 +15,9 @@ export default function AuthShell({ children }: { children: ReactNode }) {
     <div className="auth">
       <aside className="auth-brand">
         <div className="auth-brand-top">
-          <BrandMark />
+          <span className="brand-mark auth-brand-mark" aria-hidden="true">
+            <BrandMark />
+          </span>
           <span className="auth-wordmark">jobora</span>
         </div>
 
@@ -47,22 +40,26 @@ export default function AuthShell({ children }: { children: ReactNode }) {
         </div>
 
         <p className="auth-brand-foot">Jobora · Your Next Move.</p>
-        <span className="auth-orbit" aria-hidden="true" />
       </aside>
 
       <main className="auth-main">
         <div className="auth-column">
           <div className="auth-mini-brand">
-            <BrandMark />
+            <span className="brand-mark auth-brand-mark" aria-hidden="true">
+              <BrandMark />
+            </span>
             <span className="auth-wordmark">jobora</span>
           </div>
 
-          <button type="button" className="auth-back" onClick={() => navigate('/')}>
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-              <path d="M14 6l-6 6 6 6" />
-            </svg>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="auth-back"
+            icon={<ArrowLeft size={15} aria-hidden="true" />}
+            onClick={() => navigate('/')}
+          >
             Back to the map
-          </button>
+          </Button>
 
           <div className="auth-card">{children}</div>
         </div>

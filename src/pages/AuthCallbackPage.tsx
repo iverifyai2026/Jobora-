@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import AuthShell from '../components/AuthShell'
+import { Button } from '../components/ui'
 import { useAuth } from '../lib/auth'
 import { useRouter } from '../lib/router'
 
@@ -35,7 +36,7 @@ export default function AuthCallbackPage() {
 
   return (
     <AuthShell>
-      <div className="auth-done" role="status">
+      <div className="auth-done ui-card" role="status">
         <span className="auth-spinner auth-spinner-lg" aria-hidden="true" />
         <h1 className="auth-title">{slow ? 'This is taking longer than usual.' : 'Finishing sign-in…'}</h1>
         <p className="auth-lead">
@@ -44,9 +45,9 @@ export default function AuthCallbackPage() {
             : 'One moment while we confirm your account.'}
         </p>
         {slow && (
-          <button type="button" className="auth-submit" onClick={() => navigate('/login', { replace: true })}>
+          <Button variant="primary" size="lg" block onClick={() => navigate('/login', { replace: true })}>
             Go to sign in
-          </button>
+          </Button>
         )}
       </div>
     </AuthShell>

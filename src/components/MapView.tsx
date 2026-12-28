@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { MapPinOff } from 'lucide-react'
 import maplibregl from 'maplibre-gl'
 import type { FeatureCollection, Point } from 'geojson'
 import type { Job } from '../data/jobs'
-import { groupJobsByCity, jobCountLabel } from '../lib/cityCards'
-import type { CityGroup } from '../lib/cityCards'
+import { groupJobsByCity, groupJobsByCountry, jobCountLabel } from '../lib/cityCards'
+import type { CardScope, CityGroup } from '../lib/cityCards'
 import type { Bounds, JobViewport } from '../lib/jobsRepository'
 import type { ColorTheme } from '../lib/theme'
 
@@ -15,20 +16,38 @@ import type { ColorTheme } from '../lib/theme'
  */
 const STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty'
 const JOBS_SOURCE = 'jobs'
-/** First camera: the sphere centred on Europe, Africa and the Atlantic. */
+
+/** First camera on the globe: the sphere centred on Europe, Africa and the Atlantic. */
 const GLOBE_CENTER: [number, number] = [10, 16]
+
+/** MapLibre draws the globe about 165 px wide at zoom 0. */
+const GLOBE_PX = 165
+
+/**
+ * Zoom for the globe: the sphere fills the map, so Europe and Africa are large
+ * instead of a small ball in the middle of empty space. On a tall screen (a
+ * phone) the height is the side that must be filled.
+ */
+function globeZoomFor(width: number, height: number): number {
+  const side = height > width ? height * 0.98 : Math.min(width, height) * 0.94
+  return Math.max(0, Math.log2(side / GLOBE_PX))
+}
+
+/**
+ * First camera: Europe. It holds more city cards and more open roles than any
+ * other region, so the map opens on a busy place with many cards instead of a
+ * mostly empty planet. The visitor can still zoom out to the whole world.
+ */
+const OPENING_CENTER: [number, number] = [9, 48]
+
+/** Longitude across the narrow side of a wide screen in the opening view. */
+const OPENING_DEGREES = 26
 
 /**
  * Laptops and larger screens get a flat map: the whole world at once, with no
  * horizon. Phones and small tablets keep the globe.
  */
 const FLAT_MIN_WIDTH = 900
-const FLAT_CENTER: [number, number] = [10, 22]
-/** The flat home view: every continent, with the empty polar caps left out. */
-const FLAT_BOUNDS: [[number, number], [number, number]] = [
-  [-168, -58],
-  [179, 76],
-]
 
 type Focus = { lat: number; lng: number; zoom: number; nonce: number }
 
@@ -38,8 +57,25 @@ type Focus = { lat: number; lng: number; zoom: number; nonce: number }
  */
 const CITY_CARD_MAX_ZOOM = 6.2
 
-/** Cards drawn at the same time. Enough to read the map, few enough to stay calm. */
-const MAX_VISIBLE_CARDS = 16
+/**
+ * Below this zoom a country does not fit on one screen, so its cities would sit
+ * in a pile. The map then draws one card per country, with every role of that
+ * country counted on it. Above it, the city cards come back.
+ */
+const COUNTRY_CARD_MAX_ZOOM = 5
+
+/** Gap kept between two cards that share the screen. */
+const CARD_GAP = 4
+
+/**
+ * Jobs that share one point are spread over a small ring around it, so each job
+ * keeps its own dot instead of hiding under the next one. The radius grows with
+ * the square root of the count, so the dots keep roughly the same gap.
+ */
+const SHARED_POINT_SPREAD = 0.0016
+const SHARED_POINT_MAX_SPREAD = 0.01
+/** The golden angle, so neighbouring dots never line up. */
+const GOLDEN_ANGLE = 2.399963
 
 /** One city card on the map, with the handle that moves and removes it. */
 type CityCard = {
@@ -90,8 +126,6 @@ type MapPalette = {
   labelHalo: string
   pointFill: string
   pointStroke: string
-  clusterStroke: string
-  clusterInk: string
   selectedFill: string
   selectedStroke: string
   selectedOpacity: number
@@ -119,8 +153,6 @@ const MAP_PALETTES: Record<ColorTheme, MapPalette> = {
     labelHalo: 'rgba(3, 6, 5, 0.92)',
     pointFill: '#c6ff3f',
     pointStroke: '#04120a',
-    clusterStroke: 'rgba(198, 255, 63, 0.35)',
-    clusterInk: '#0a1206',
     selectedFill: '#ffffff',
     selectedStroke: '#c6ff3f',
     selectedOpacity: 0.18,
@@ -146,8 +178,6 @@ const MAP_PALETTES: Record<ColorTheme, MapPalette> = {
     labelHalo: 'rgba(247, 250, 244, 0.95)',
     pointFill: '#a9e521',
     pointStroke: '#2c4a12',
-    clusterStroke: 'rgba(78, 122, 22, 0.3)',
-    clusterInk: '#0a1206',
     selectedFill: '#0d1712',
     selectedStroke: '#4a8700',
     selectedOpacity: 0.16,
@@ -173,29 +203,17 @@ const SKY: Record<ColorTheme, maplibregl.SkySpecification> = {
   },
 }
 
-/** MapLibre draws the globe about 165 px wide at zoom 0. */
-const GLOBE_PX = 165
-
 /**
- * Zoom for the first frame: the sphere fills the map, so Europe and Africa are
- * large instead of a small ball in the middle of empty space.
- *
- * On a tall screen (a phone) the height is the side that must be filled, so the
- * globe reaches a little past the left and right edges, like in the phone
- * design. On a wide screen the whole sphere stays in view.
+ * Zoom for the opening frame. In Mercator the world is 512 px wide at zoom 0,
+ * so the narrow side of the screen decides how much of it fits.
+ * OPENING_DEGREES of longitude across that side puts London, Paris, Berlin,
+ * Madrid and Amsterdam on screen together, with the city cards that count
+ * their roles. The globe stays a sphere; it is simply zoomed to this place.
  */
-function globeZoomFor(width: number, height: number): number {
-  const side = height > width ? height * 0.98 : Math.min(width, height) * 0.94
-  return Math.max(0, Math.log2(side / GLOBE_PX))
-}
-
-/**
- * Zoom for the flat world. In Mercator the world is a square, 512 px wide at
- * zoom 0, so the narrow side of the screen decides how much of it fits.
- */
-function flatZoomFor(width: number, height: number): number {
+function openingZoomFor(width: number, height: number): number {
   const side = Math.min(width, height) * 0.96
-  return Math.max(0, Math.log2(side / 512))
+  const axis = (side / OPENING_DEGREES) * (360 / 512)
+  return Math.max(0, Math.log2(axis))
 }
 
 function readViewport(map: maplibregl.Map): JobViewport {
@@ -281,20 +299,17 @@ function applyJoboraTheme(map: maplibregl.Map, palette: MapPalette) {
   // Job layers are created once, so restyle them alongside the basemap.
   setPaint(map, 'job-points', 'circle-color', palette.pointFill)
   setPaint(map, 'job-points', 'circle-stroke-color', palette.pointStroke)
-  setPaint(map, 'job-clusters', 'circle-stroke-color', palette.clusterStroke)
-  setPaint(map, 'job-cluster-count', 'text-color', palette.clusterInk)
   setPaint(map, 'job-selected', 'circle-color', palette.selectedFill)
   setPaint(map, 'job-selected', 'circle-opacity', palette.selectedOpacity)
   setPaint(map, 'job-selected', 'circle-stroke-color', palette.selectedStroke)
 }
 
 function addJobLayers(map: maplibregl.Map, palette: MapPalette) {
+  // One dot per job. No clustering: a visitor sees every role at its own place,
+  // and jobs that share a point are spread out before they reach the map.
   map.addSource(JOBS_SOURCE, {
     type: 'geojson',
     data: EMPTY,
-    cluster: true,
-    clusterRadius: 48,
-    clusterMaxZoom: 12,
     promoteId: 'id',
   })
 
@@ -302,7 +317,6 @@ function addJobLayers(map: maplibregl.Map, palette: MapPalette) {
     id: 'job-glow',
     type: 'circle',
     source: JOBS_SOURCE,
-    filter: ['!', ['has', 'point_count']],
     paint: {
       'circle-radius': 13,
       'circle-color': '#c6ff3f',
@@ -313,44 +327,9 @@ function addJobLayers(map: maplibregl.Map, palette: MapPalette) {
   })
 
   map.addLayer({
-    id: 'job-clusters',
-    type: 'circle',
-    source: JOBS_SOURCE,
-    filter: ['has', 'point_count'],
-    paint: {
-      'circle-color': ['step', ['get', 'point_count'], '#c6ff3f', 12, '#a8f52a', 60, '#7fdc14'],
-      'circle-radius': ['step', ['get', 'point_count'], 16, 12, 20, 60, 26],
-      // The city cards already say how busy a place is, so the cluster bubbles
-      // wait until the cards have stepped aside.
-      'circle-opacity': ['interpolate', ['linear'], ['zoom'], 5.4, 0, 6.4, 0.92],
-      'circle-stroke-color': palette.clusterStroke,
-      'circle-stroke-width': 6,
-      'circle-stroke-opacity': ['interpolate', ['linear'], ['zoom'], 5.4, 0, 6.4, 0.25],
-    },
-  })
-
-  map.addLayer({
-    id: 'job-cluster-count',
-    type: 'symbol',
-    source: JOBS_SOURCE,
-    filter: ['has', 'point_count'],
-    layout: {
-      'text-field': ['get', 'point_count_abbreviated'],
-      'text-size': 12,
-      'text-font': ['Noto Sans Bold'],
-      'text-allow-overlap': true,
-    },
-    paint: {
-      'text-color': palette.clusterInk,
-      'text-opacity': ['interpolate', ['linear'], ['zoom'], 5.4, 0, 6.4, 1],
-    },
-  })
-
-  map.addLayer({
     id: 'job-points',
     type: 'circle',
     source: JOBS_SOURCE,
-    filter: ['!', ['has', 'point_count']],
     paint: {
       'circle-radius': 6,
       'circle-color': palette.pointFill,
@@ -390,6 +369,8 @@ export default function MapView({
   const [ready, setReady] = useState(false)
   const cityCards = useRef<CityCard[]>([])
   const layoutRef = useRef<() => void>(() => {})
+  /** "country" on the zoomed-out map, "city" when a country fills the view. */
+  const [scope, setScope] = useState<CardScope>('country')
   /** True while the map is the flat world view used on large screens. */
   const flatRef = useRef(false)
 
@@ -415,9 +396,9 @@ export default function MapView({
     const map = new maplibregl.Map({
       container,
       style: STYLE_URL,
-      center: flat ? FLAT_CENTER : GLOBE_CENTER,
+      center: flat ? OPENING_CENTER : GLOBE_CENTER,
       zoom: flat
-        ? flatZoomFor(container.clientWidth, container.clientHeight)
+        ? openingZoomFor(container.clientWidth, container.clientHeight)
         : globeZoomFor(container.clientWidth, container.clientHeight),
       minZoom: 0,
       maxZoom: 18,
@@ -439,22 +420,24 @@ export default function MapView({
     map.addControl(new maplibregl.ScaleControl({ maxWidth: 96, unit: 'metric' }), 'bottom-right')
     if (!flat) map.touchZoomRotate.enableRotation()
 
-    // Home view: the globe fitted as a sphere, or the flat world framed to fill
-    // the screen. It is used on the first frame and again after a resize.
+    // Home view: the busiest region, framed on a wide screen and as a sphere
+    // on a phone. It comes back after a resize as long as the visitor has not
+    // zoomed in on a place.
     let worldFit = 0
     const goHome = () => {
       if (flatRef.current) {
-        const camera = map.cameraForBounds(FLAT_BOUNDS, { padding: 16 })
-        if (camera?.center) {
-          const center = maplibregl.LngLat.convert(camera.center)
-          map.jumpTo({ center: [center.lng, center.lat], zoom: camera.zoom ?? map.getZoom() })
-        }
+        map.jumpTo({
+          center: OPENING_CENTER,
+          zoom: openingZoomFor(container.clientWidth, container.clientHeight),
+        })
       } else {
-        map.jumpTo({ center: GLOBE_CENTER, zoom: globeZoomFor(container.clientWidth, container.clientHeight) })
+        map.jumpTo({
+          center: GLOBE_CENTER,
+          zoom: globeZoomFor(container.clientWidth, container.clientHeight),
+        })
       }
       worldFit = map.getZoom()
     }
-    if (flat) goHome()
 
     // When the window changes size, keep the whole world in frame as long as
     // the visitor has not zoomed in on a place. Crossing the wide-screen limit
@@ -491,6 +474,7 @@ export default function MapView({
       addJobLayers(map, palette)
       applyJoboraTheme(map, palette)
       worldFit = map.getZoom()
+      setScope(map.getZoom() < COUNTRY_CARD_MAX_ZOOM ? 'country' : 'city')
       setReady(true)
       viewportRef.current(readViewport(map))
     })
@@ -503,23 +487,14 @@ export default function MapView({
       if (layoutFrame) return
       layoutFrame = requestAnimationFrame(() => {
         layoutFrame = 0
+        // Crossing the limit swaps country cards for city cards and back.
+        const next: CardScope = map.getZoom() < COUNTRY_CARD_MAX_ZOOM ? 'country' : 'city'
+        setScope((prev) => (prev === next ? prev : next))
         layoutRef.current()
       })
     }
     map.on('move', scheduleLayout)
     map.on('zoom', scheduleLayout)
-
-    map.on('click', 'job-clusters', (event) => {
-      const feature = event.features?.[0]
-      if (!feature) return
-      const clusterId = feature.properties?.cluster_id as number | undefined
-      const coordinates = (feature.geometry as Point).coordinates as [number, number]
-      if (clusterId === undefined) return
-      const source = map.getSource(JOBS_SOURCE) as maplibregl.GeoJSONSource
-      source.getClusterExpansionZoom(clusterId).then((zoom) => {
-        map.easeTo({ center: coordinates, zoom, duration: 500 })
-      })
-    })
 
     map.on('click', 'job-points', (event) => {
       const feature = event.features?.[0]
@@ -529,7 +504,7 @@ export default function MapView({
       if (job) selectRef.current(job)
     })
 
-    for (const layer of ['job-clusters', 'job-points']) {
+    for (const layer of ['job-points']) {
       map.on('mouseenter', layer, () => {
         map.getCanvas().style.cursor = 'pointer'
       })
@@ -567,12 +542,22 @@ export default function MapView({
 
   const collection = useMemo<FeatureCollection<Point>>(() => {
     const features: FeatureCollection<Point>['features'] = []
+    // Jobs that share one point would hide each other, so they are laid out on
+    // a small spiral around it. Each job keeps its own dot near its own city.
+    const shared = new Map<string, Job[]>()
     for (const job of jobs) {
       if (job.lat === null || job.lng === null) continue
+      const key = `${job.lat.toFixed(4)},${job.lng.toFixed(4)}`
+      const list = shared.get(key)
+      if (list) list.push(job)
+      else shared.set(key, [job])
+    }
+
+    const add = (job: Job, lng: number, lat: number) => {
       features.push({
         type: 'Feature',
         id: job.id,
-        geometry: { type: 'Point', coordinates: [job.lng, job.lat] },
+        geometry: { type: 'Point', coordinates: [lng, lat] },
         properties: {
           id: job.id,
           title: job.title,
@@ -585,6 +570,28 @@ export default function MapView({
         },
       })
     }
+
+    for (const list of shared.values()) {
+      const first = list[0]
+      if (list.length === 1) {
+        add(first, first.lng as number, first.lat as number)
+        continue
+      }
+      const lat = first.lat as number
+      const lng = first.lng as number
+      const radius = Math.min(
+        SHARED_POINT_MAX_SPREAD,
+        SHARED_POINT_SPREAD * Math.sqrt(list.length),
+      )
+      // Longitude degrees are shorter away from the equator, so widen them.
+      const lngScale = 1 / Math.max(0.25, Math.cos((lat * Math.PI) / 180))
+      list.forEach((job, index) => {
+        const angle = index * GOLDEN_ANGLE
+        const distance = radius * Math.sqrt((index + 1) / list.length)
+        add(job, lng + distance * Math.cos(angle) * lngScale, lat + distance * Math.sin(angle))
+      })
+    }
+
     return { type: 'FeatureCollection', features }
   }, [jobs])
 
@@ -602,12 +609,16 @@ export default function MapView({
     map.setFilter('job-selected', ['==', ['get', 'id'], selectedJobId ?? ''])
   }, [selectedJobId, ready])
 
-  const cityGroups = useMemo(() => groupJobsByCity(jobs), [jobs])
+  const cityGroups = useMemo(
+    () => (scope === 'country' ? groupJobsByCountry(jobs) : groupJobsByCity(jobs)),
+    [jobs, scope],
+  )
 
   /**
-   * Keep the busiest city cards that fit: no overlap, no card cut by the edge
-   * of the map, and never more than MAX_VISIBLE_CARDS at once. The rest wait
-   * hidden and appear when the globe turns their way.
+   * Cards sit on their own place, but a crowded place cannot hold them all.
+   * Where cards would land on top of each other, the card with the most roles
+   * stays and the lighter ones wait for a closer zoom. A card outside the
+   * frame, or on the far side of the globe, is hidden.
    */
   const layoutCards = () => {
     const map = mapRef.current
@@ -617,42 +628,38 @@ export default function MapView({
     const viewWidth = canvas.clientWidth
     const viewHeight = canvas.clientHeight
     const margin = 6
-    // The filter card floats over the map. A card under it would peek through
-    // the gaps between the chips, so keep the whole band clear.
-    const bar = document.querySelector('.filterbar')
-    const barBottom = bar
-      ? bar.getBoundingClientRect().bottom - canvas.getBoundingClientRect().top + 8
-      : 0
-    const placed: Array<{ left: number; right: number; top: number; bottom: number }> = []
-    const byCount = [...cityCards.current].sort((a, b) => b.group.count - a.group.count)
+    const placed: { left: number; top: number; right: number; bottom: number }[] = []
 
-    for (const card of byCount) {
+    // Busiest first, so the card that matters most wins a crowded point.
+    for (const card of [...cityCards.current].sort((a, b) => b.group.count - a.group.count)) {
       const point = map.project(card.marker.getLngLat())
       const width = card.width || card.element.offsetWidth || 150
       const height = card.height || card.element.offsetHeight || 52
-      const box = {
-        left: point.x - width / 2,
-        right: point.x + width / 2,
-        top: point.y - height / 2,
-        bottom: point.y + height / 2,
-      }
       const inside =
-        box.left >= margin &&
-        box.right <= viewWidth - margin &&
-        box.top >= Math.max(margin, barBottom) &&
-        box.bottom <= viewHeight - margin
-      const overlaps = placed.some(
-        (other) =>
-          box.left < other.right + 8 &&
-          box.right + 8 > other.left &&
-          box.top < other.bottom + 6 &&
-          box.bottom + 6 > other.top,
-      )
-      // MapLibre marks a marker hidden by the globe; it must not take a slot.
+        point.x - width / 2 >= margin &&
+        point.x + width / 2 <= viewWidth - margin &&
+        point.y - height / 2 >= margin &&
+        point.y + height / 2 <= viewHeight - margin
+      // MapLibre marks a marker hidden by the globe.
       const covered = card.element.classList.contains('maplibregl-marker-covered')
-      const show = !tooClose && inside && !overlaps && !covered && placed.length < MAX_VISIBLE_CARDS
-      card.element.classList.toggle('is-culled', !show)
-      if (show) placed.push(box)
+      const box = {
+        left: point.x - width / 2 - CARD_GAP,
+        top: point.y - height / 2 - CARD_GAP,
+        right: point.x + width / 2 + CARD_GAP,
+        bottom: point.y + height / 2 + CARD_GAP,
+      }
+      const crowded = placed.some(
+        (other) =>
+          box.left < other.right &&
+          box.right > other.left &&
+          box.top < other.bottom &&
+          box.bottom > other.top,
+      )
+      const hidden = tooClose || !inside || covered || crowded
+      card.element.classList.toggle('is-culled', hidden)
+      if (!hidden) placed.push(box)
+      card.element.style.setProperty('--card-ox', '0px')
+      card.element.style.setProperty('--card-oy', '0px')
     }
   }
 
@@ -669,7 +676,7 @@ export default function MapView({
     for (const card of cityCards.current) card.marker.remove()
     cityCards.current = []
 
-    // Cities with the fewest roles are added first, so busy cities draw on top.
+    // Cards with the fewest roles are added first, so busy cards draw on top.
     for (const group of [...cityGroups].reverse()) {
       const label = jobCountLabel(group.count)
       const element = document.createElement('button')
@@ -677,7 +684,8 @@ export default function MapView({
       // Cards start hidden; the first layout pass shows the ones that fit.
       element.className = 'city-card is-culled'
       element.dataset.city = group.key
-      element.title = `${group.name}, ${group.country} · ${label}`
+      element.title =
+        group.scope === 'country' ? `${group.name} · ${label}` : `${group.name}, ${group.country} · ${label}`
       element.setAttribute('aria-label', `${group.name}, ${label}. Open the job list.`)
 
       const pill = document.createElement('span')
@@ -769,9 +777,14 @@ export default function MapView({
       )}
 
       {!loading && jobs.length === 0 && (
-        <div className="map-empty">
-          <strong>No open roles in this area</strong>
-          <span>Pan the map or clear a filter to see more jobs.</span>
+        <div className="map-empty" role="status">
+          <span className="map-empty-icon" aria-hidden="true">
+            <MapPinOff size={18} />
+          </span>
+          <span className="map-empty-copy">
+            <strong>No open roles in this area</strong>
+            <span>Pan the map or clear a filter to see more jobs.</span>
+          </span>
         </div>
       )}
     </div>

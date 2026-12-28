@@ -1,6 +1,9 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Globe, List, TriangleAlert } from 'lucide-react'
+import AdsterraBanner, { ADS_ENABLED, ADSTERRA_300X250_CODE } from './components/AdsterraBanner'
 import CityJobsPanel from './components/CityJobsPanel'
 import FilterBar from './components/FilterBar'
+import JobListView from './components/JobListView'
 import JobPreview from './components/JobPreview'
 import MapView from './components/MapView'
 import TopBar from './components/TopBar'
@@ -17,10 +20,10 @@ import {
 import { useAuth } from './lib/auth'
 import { EMPTY_FILTERS, filtersFromSearch, formatNumber } from './lib/filters'
 import type { Filters } from './lib/filters'
-import { cityKey } from './lib/cityCards'
+import { groupHasJob } from './lib/cityCards'
 import { isEnglishListing } from './lib/language'
 import type { CityGroup } from './lib/cityCards'
-import { jobRepository } from './lib/jobsRepository'
+import { JOB_LIST_LIMIT, jobRepository } from './lib/jobsRepository'
 import type { JobPage, JobViewport } from './lib/jobsRepository'
 import { readPendingJob, savePendingJob } from './lib/pendingJob'
 import { useRouter } from './lib/router'
@@ -28,17 +31,21 @@ import { useDayNightTheme } from './lib/theme'
 
 type Focus = { lat: number; lng: number; zoom: number; nonce: number }
 
+/** The map ad shows once in a browser session; this marks that it was shown. */
+const MAP_AD_SESSION_KEY = 'jobora:map-ad-seen'
+
 export default function MapScreen() {
   const theme = useDayNightTheme()
   const { session } = useAuth()
-  const { navigate, search } = useRouter()
+  const { navigate, search, path } = useRouter()
   // A career link from the dashboard opens the map already filtered.
   const [filters, setFilters] = useState<Filters>(() => filtersFromSearch(search))
-  // The map opens on the whole world, so the first query can run before the
-  // basemap finishes loading instead of leaving the app empty.
+  // The map opens on the busiest region (Europe, as in MapView), so the first
+  // query can run before the basemap finishes loading and already returns the
+  // jobs and city cards of that place.
   const [viewport, setViewport] = useState<JobViewport | null>({
-    bounds: { west: -169, south: -56, east: 179, north: 74 },
-    zoom: 1,
+    bounds: { west: -54, south: 20, east: 72, north: 74 },
+    zoom: 3,
   })
   const [page, setPage] = useState<JobPage | null>(null)
   const [loading, setLoading] = useState(true)
@@ -46,6 +53,37 @@ export default function MapScreen() {
   const [selectedJob, setSelectedJob] = useState<Job | null>(null)
   const [openCity, setOpenCity] = useState<CityGroup | null>(null)
   const [focus, setFocus] = useState<Focus | null>(null)
+  // The list view replaces the globe, and /lists is its own page, so the view
+  // survives a reload and a shared link. The filter card stays above it, and
+  // the list reaches roles that have no coordinates for the globe to draw.
+  const listOpen = path === '/lists'
+  const [listPage, setListPage] = useState<JobPage | null>(null)
+  const [listLoading, setListLoading] = useState(false)
+  const [listError, setListError] = useState<string | null>(null)
+  const stageRef = useRef<HTMLDivElement>(null)
+  // Distance from the top of the stage to the bottom of the filter card: the
+  // toggle and the list start below the card, wherever it wraps.
+  const [barBottom, setBarBottom] = useState(76)
+  // The map ad docks under the map, so it never sits over a pin or a control.
+  // It stays closed for the rest of the session once it was shown.
+  const [mapAdOpen, setMapAdOpen] = useState(() => {
+    if (!ADS_ENABLED) return false
+    if (typeof window !== 'undefined' && window.innerHeight <= 560) return false
+    try {
+      return sessionStorage.getItem(MAP_AD_SESSION_KEY) !== '1'
+    } catch {
+      return true
+    }
+  })
+
+  useEffect(() => {
+    if (!mapAdOpen || listOpen) return
+    try {
+      sessionStorage.setItem(MAP_AD_SESSION_KEY, '1')
+    } catch {
+      // Storage is off: the ad shows on this page view only.
+    }
+  }, [mapAdOpen, listOpen])
 
   useEffect(() => {
     if (!viewport) return
@@ -75,6 +113,59 @@ export default function MapScreen() {
     }
   }, [viewport, filters])
 
+  // The list asks for the newest matches anywhere, with or without
+  // coordinates. It runs only while the list is open, so the globe never pays
+  // for it.
+  useEffect(() => {
+    if (!listOpen) return
+    const controller = new AbortController()
+    let cancelled = false
+    setListLoading(true)
+    setListError(null)
+    setListPage(null)
+
+    jobRepository
+      .list(filters, controller.signal)
+      .then((result) => {
+        if (cancelled) return
+        setListPage(result)
+        setListLoading(false)
+      })
+      .catch((reason: unknown) => {
+        if (cancelled) return
+        if (reason instanceof DOMException && reason.name === 'AbortError') return
+        console.error('[jobora] job list failed', reason)
+        setListError('Could not load the list. Try again in a moment.')
+        setListLoading(false)
+      })
+
+    return () => {
+      cancelled = true
+      controller.abort()
+    }
+  }, [listOpen, filters])
+
+  // The filter card wraps to more rows on a narrow screen or with a long filter
+  // name, so its height is measured instead of assumed. The toggle and the list
+  // start below it wherever it ends.
+  useEffect(() => {
+    const stage = stageRef.current
+    const bar = stage?.querySelector<HTMLElement>('.filterbar')
+    if (!stage || !bar) return
+    const measure = () => {
+      const offset = bar.getBoundingClientRect().bottom - stage.getBoundingClientRect().top
+      setBarBottom(Math.max(0, Math.round(offset + 10)))
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(bar)
+    window.addEventListener('resize', measure)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', measure)
+    }
+  }, [])
+
   // A visitor who signed up from a job sees that same job open again, with its
   // company details and application link now unlocked.
   useEffect(() => {
@@ -85,14 +176,20 @@ export default function MapScreen() {
 
   // The map speaks English: listings written in another script stay out of it.
   const jobs = useMemo(() => (page?.jobs ?? []).filter(isEnglishListing), [page])
+  const listJobs = useMemo(() => (listPage?.jobs ?? []).filter(isEnglishListing), [listPage])
+
+  // The badge says how many roles the list holds: the loaded rows, or the
+  // filters' match count capped at the list size while the list is closed.
+  const listCount = listPage ? listJobs.length : Math.min(page?.total ?? 0, JOB_LIST_LIMIT)
 
   const citiesInView = useMemo(() => new Set(jobs.map((job) => job.cityId)).size, [jobs])
   const companiesInView = useMemo(() => new Set(jobs.map((job) => job.company)).size, [jobs])
   const hiringNowCount = useMemo(() => jobs.filter((job) => job.hiringNow).length, [jobs])
 
-  // The jobs behind the open city card, in the same order the map groups them.
+  // The jobs behind the open card, city or country, in the same order the map
+  // groups them.
   const cityJobs = useMemo(
-    () => (openCity ? jobs.filter((job) => cityKey(job) === openCity.key) : []),
+    () => (openCity ? jobs.filter((job) => groupHasJob(job, openCity)) : []),
     [jobs, openCity],
   )
 
@@ -126,6 +223,15 @@ export default function MapScreen() {
     setSelectedJob(null)
   }
 
+  // One control swaps the globe for the list and back. Both views read the same
+  // filters, so the card above stays in place. The address changes with the
+  // view, which gives each page its own indexable URL.
+  const toggleList = () => {
+    setOpenCity(null)
+    setSelectedJob(null)
+    navigate(listOpen ? '/home' : '/lists')
+  }
+
   const goToCity = (id: string) => {
     const city = CITIES.find((entry) => entry.id === id)
     if (!city) return
@@ -157,7 +263,9 @@ export default function MapScreen() {
         openRoles={jobs.length}
       />
 
-      <div className="stage">
+      <div className="stage" ref={stageRef}>
+        {/* The globe stays mounted, so returning to it keeps the same view. */}
+        <div className={`map-under${listOpen ? ' is-hidden' : ''}`} aria-hidden={listOpen}>
         <MapView
           jobs={jobs}
           selectedJobId={selectedJob?.id ?? null}
@@ -171,6 +279,7 @@ export default function MapScreen() {
           loading={loading}
           theme={theme}
         />
+        </div>
 
         {/* The card sits over the map with no fill, so the map shows behind it. */}
         <FilterBar
@@ -188,6 +297,37 @@ export default function MapScreen() {
           industryOptions={INDUSTRY_OPTIONS}
         />
 
+        <button
+          type="button"
+          className={`list-toggle${listOpen ? ' is-open' : ''}`}
+          style={{ top: barBottom }}
+          onClick={toggleList}
+          aria-expanded={listOpen}
+          aria-controls="job-list-view"
+          aria-label={
+            listOpen
+              ? 'Close the job list and show the globe'
+              : `Open the job list with ${formatNumber(listCount)} roles`
+          }
+        >
+          {listOpen ? <Globe size={15} aria-hidden="true" /> : <List size={15} aria-hidden="true" />}
+          <span className="list-toggle-label">{listOpen ? 'Map view' : 'List view'}</span>
+          {!listOpen && listCount > 0 && <span className="list-toggle-badge">{formatNumber(listCount)}</span>}
+        </button>
+
+        {listOpen && (
+          <JobListView
+            jobs={listJobs}
+            loading={listLoading}
+            error={listError}
+            total={listPage?.total ?? page?.total ?? 0}
+            unmapped={listPage?.unresolvedCount ?? page?.unresolvedCount ?? 0}
+            unlocked={Boolean(session)}
+            onRequireAuth={requireAccount}
+            style={{ paddingTop: barBottom }}
+          />
+        )}
+
         <div className="data-note">
           <span className="data-dot" />
           {page?.source === 'database' ? (
@@ -203,7 +343,8 @@ export default function MapScreen() {
 
         {error && (
           <div className="map-error" role="alert">
-            {error}
+            <TriangleAlert size={15} aria-hidden="true" />
+            <span>{error}</span>
           </div>
         )}
 
@@ -241,6 +382,7 @@ export default function MapScreen() {
 
         {selectedJob && (
           <JobPreview
+            key={selectedJob.id}
             job={selectedJob}
             onClose={() => setSelectedJob(null)}
             unlocked={Boolean(session)}
@@ -249,6 +391,19 @@ export default function MapScreen() {
           />
         )}
       </div>
+
+      {ADS_ENABLED && mapAdOpen && !listOpen && (
+        <div className="map-ad-dock">
+          <AdsterraBanner
+            code={ADSTERRA_300X250_CODE}
+            width={300}
+            height={250}
+            reloadKey="map"
+            className="map-ad-card"
+            onClose={() => setMapAdOpen(false)}
+          />
+        </div>
+      )}
     </div>
   )
 }
