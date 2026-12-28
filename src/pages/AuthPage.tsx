@@ -28,17 +28,6 @@ function GoogleIcon() {
   )
 }
 
-function LinkedInIcon() {
-  return (
-    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-      <path
-        fill="currentColor"
-        d="M4.98 3.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5ZM3 9h4v12H3V9Zm6.5 0h3.83v1.64h.05c.53-1 1.84-2.06 3.79-2.06 4.05 0 4.8 2.67 4.8 6.14V21h-4v-5.5c0-1.31-.02-3-1.83-3-1.83 0-2.11 1.43-2.11 2.9V21h-4V9Z"
-      />
-    </svg>
-  )
-}
-
 export default function AuthPage({ mode }: { mode: Mode }) {
   const { signIn, signInWithProvider, signUp, resendConfirmation } = useAuth()
   const { navigate, search } = useRouter()
@@ -198,19 +187,10 @@ export default function AuthPage({ mode }: { mode: Mode }) {
           <GoogleIcon />
           <span>{oauthBusy === 'google' ? 'Opening Google…' : 'Continue with Google'}</span>
         </button>
-        <button
-          type="button"
-          className="auth-oauth-btn auth-oauth-linkedin"
-          onClick={() => onProvider('linkedin_oidc')}
-          disabled={oauthBusy !== null || busy}
-        >
-          <LinkedInIcon />
-          <span>{oauthBusy === 'linkedin_oidc' ? 'Opening LinkedIn…' : 'Continue with LinkedIn'}</span>
-        </button>
       </div>
       <p className="auth-oauth-note">
-        We receive only your name, email address and profile picture from Google or LinkedIn. We use them only to
-        sign you in. We never post for you or sell your data.
+        We receive only your name, email address and profile picture from Google. We use them only to sign you in.
+        We never post for you or sell your data.
       </p>
       <div className="auth-divider" aria-hidden="true">
         <span>or use email</span>
@@ -349,7 +329,7 @@ export default function AuthPage({ mode }: { mode: Mode }) {
         {isSignup && (
           <p className="auth-legal">
             By creating an account you agree to the Jobora Terms of Service and Privacy Policy. We use your email
-            only for your account and job updates you ask for. If you continue with Google or LinkedIn, we also
+            only for your account and job updates you ask for. If you continue with Google, we also
             receive your name and profile picture and use them only for your account.
           </p>
         )}

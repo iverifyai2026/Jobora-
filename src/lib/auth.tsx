@@ -16,7 +16,7 @@ export function passwordResetUrl(): string {
 export type AuthResult = { ok: true; needsConfirmation: boolean } | { ok: false; message: string }
 
 /** Social providers shown on the sign-in and sign-up screens. */
-export type OAuthProvider = 'google' | 'linkedin_oidc'
+export type OAuthProvider = 'google'
 
 type AuthValue = {
   session: Session | null
