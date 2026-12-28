@@ -5,7 +5,7 @@ import { useAuth } from '../lib/auth'
 import { useRouter } from '../lib/router'
 
 /**
- * Landing point for email confirmation, reset links and Google/LinkedIn
+ * Landing point for email confirmation, reset links and Google
  * sign-in. Supabase puts the session in the URL, the client picks it up, and
  * this page waits for it before sending the visitor on.
  */
