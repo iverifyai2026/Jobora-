@@ -247,6 +247,11 @@ export default function MapScreen() {
     navigate('/signup')
   }
 
+  const requireSignIn = (job: Job) => {
+    savePendingJob(job)
+    navigate('/login')
+  }
+
   return (
     <div className="app">
       <TopBar
@@ -382,6 +387,7 @@ export default function MapScreen() {
             onClose={() => setSelectedJob(null)}
             unlocked={Boolean(session)}
             onRequireAuth={requireAccount}
+            onRequireSignIn={requireSignIn}
           />
         )}
       </div>

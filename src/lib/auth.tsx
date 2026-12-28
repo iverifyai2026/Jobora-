@@ -15,12 +15,16 @@ export function passwordResetUrl(): string {
 
 export type AuthResult = { ok: true; needsConfirmation: boolean } | { ok: false; message: string }
 
+/** Social providers shown on the sign-in and sign-up screens. */
+export type OAuthProvider = 'google' | 'linkedin_oidc'
+
 type AuthValue = {
   session: Session | null
   user: User | null
   /** False until the stored session has been read, so guards do not redirect early. */
   ready: boolean
   signIn: (email: string, password: string) => Promise<AuthResult>
+  signInWithProvider: (provider: OAuthProvider) => Promise<AuthResult>
   signUp: (input: { fullName: string; email: string; password: string }) => Promise<AuthResult>
   requestPasswordReset: (email: string) => Promise<AuthResult>
   resendConfirmation: (email: string) => Promise<AuthResult>
@@ -52,6 +56,13 @@ export function describeAuthError(message: string | undefined): string {
   if (lower.includes('failed to fetch') || lower.includes('network') || lower.includes('load failed'))
     return 'Cannot reach the sign-in service. Check your connection and try again.'
   if (lower.includes('user not found')) return 'We could not find an account with this email.'
+  if (
+    lower.includes('provider is not enabled') ||
+    lower.includes('unsupported provider') ||
+    lower.includes('provider is not supported')
+  )
+    return 'That sign-in option is not switched on yet. Use email and password instead.'
+  if (lower.includes('signups not allowed')) return 'New accounts are paused right now. Try again later.'
 
   return raw.charAt(0).toUpperCase() + raw.slice(1)
 }
@@ -88,6 +99,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signIn = useCallback(async (email: string, password: string): Promise<AuthResult> => {
     const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
     if (error) return { ok: false, message: describeAuthError(error.message) }
+    return { ok: true, needsConfirmation: false }
+  }, [])
+
+  const signInWithProvider = useCallback(async (provider: OAuthProvider): Promise<AuthResult> => {
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider,
+      options: { redirectTo: authCallbackUrl() },
+    })
+    if (error) return { ok: false, message: describeAuthError(error.message) }
+    // On success the browser leaves for the provider; the callback page then
+    // brings the visitor back to the dashboard.
     return { ok: true, needsConfirmation: false }
   }, [])
 
@@ -147,6 +169,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user: session?.user ?? null,
       ready,
       signIn,
+      signInWithProvider,
       signUp,
       requestPasswordReset,
       resendConfirmation,
@@ -157,6 +180,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       session,
       ready,
       signIn,
+      signInWithProvider,
       signUp,
       requestPasswordReset,
       resendConfirmation,

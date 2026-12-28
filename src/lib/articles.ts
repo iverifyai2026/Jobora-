@@ -7,8 +7,8 @@ import { supabase } from './supabase'
  * The owner account writes them from /admin/articles. The browser talks to the
  * `public.articles` table with the publishable key, and Row Level Security does
  * the real check: everyone reads published rows, and only the owner email may
- * insert, update or delete. The email below is public on purpose — it is the
- * same address the feedback form uses.
+ * insert, update or delete. The email below is the owner sign-in account, not
+ * the public support address (see lib/contact.ts).
  */
 export const ADMIN_EMAIL = 'jobora2026@gmail.com'
 

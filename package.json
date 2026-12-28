@@ -9,6 +9,7 @@
     "preview": "vite preview --host 0.0.0.0 --port 3000",
     "ingest": "node ingest/cli.ts",
     "freehire": "node ingest/freehire.ts",
+    "ats": "node ingest/ats.ts",
     "mirror": "node ingest/cli.ts mirror",
     "api": "node api/server.ts"
   },

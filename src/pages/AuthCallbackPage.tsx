@@ -5,9 +5,9 @@ import { useAuth } from '../lib/auth'
 import { useRouter } from '../lib/router'
 
 /**
- * Landing point for email confirmation and reset links. Supabase puts
- * the session in the URL, the client picks it up, and this page waits for it
- * before sending the visitor on.
+ * Landing point for email confirmation, reset links and Google/LinkedIn
+ * sign-in. Supabase puts the session in the URL, the client picks it up, and
+ * this page waits for it before sending the visitor on.
  */
 export default function AuthCallbackPage() {
   const { ready, session } = useAuth()
@@ -21,7 +21,8 @@ export default function AuthCallbackPage() {
 
   useEffect(() => {
     if (providerError || providerErrorCode) {
-      navigate(`/login?error=link`, { replace: true })
+      const provider = hash.get('provider') ?? query.get('provider')
+      navigate(provider ? '/login?error=oauth' : '/login?error=link', { replace: true })
       return
     }
     if (!ready) return

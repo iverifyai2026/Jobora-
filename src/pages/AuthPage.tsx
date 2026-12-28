@@ -4,6 +4,7 @@ import { CircleCheck, Eye, EyeOff, Lock } from 'lucide-react'
 import AuthShell from '../components/AuthShell'
 import { Button, Input } from '../components/ui'
 import { useAuth } from '../lib/auth'
+import type { OAuthProvider } from '../lib/auth'
 import { readPendingJob } from '../lib/pendingJob'
 import { useRouter } from '../lib/router'
 
@@ -16,8 +17,30 @@ function isEmail(value: string): boolean {
   return EMAIL_PATTERN.test(value.trim())
 }
 
+function GoogleIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+      <path fill="#4285F4" d="M23.5 12.27c0-.85-.08-1.66-.22-2.45H12v4.64h6.45a5.52 5.52 0 0 1-2.39 3.62v3h3.87c2.26-2.09 3.57-5.16 3.57-8.81Z" />
+      <path fill="#34A853" d="M12 24c3.24 0 5.96-1.07 7.95-2.91l-3.87-3c-1.08.72-2.45 1.15-4.08 1.15-3.13 0-5.78-2.11-6.73-4.96H1.29v3.1A12 12 0 0 0 12 24Z" />
+      <path fill="#FBBC05" d="M5.27 14.28A7.2 7.2 0 0 1 4.9 12c0-.79.14-1.56.37-2.28v-3.1H1.29A12 12 0 0 0 0 12c0 1.94.47 3.77 1.29 5.38l3.98-3.1Z" />
+      <path fill="#EA4335" d="M12 4.77c1.76 0 3.35.61 4.6 1.8l3.43-3.43C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.29 6.62l3.98 3.1C6.22 6.88 8.87 4.77 12 4.77Z" />
+    </svg>
+  )
+}
+
+function LinkedInIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+      <path
+        fill="currentColor"
+        d="M4.98 3.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5ZM3 9h4v12H3V9Zm6.5 0h3.83v1.64h.05c.53-1 1.84-2.06 3.79-2.06 4.05 0 4.8 2.67 4.8 6.14V21h-4v-5.5c0-1.31-.02-3-1.83-3-1.83 0-2.11 1.43-2.11 2.9V21h-4V9Z"
+      />
+    </svg>
+  )
+}
+
 export default function AuthPage({ mode }: { mode: Mode }) {
-  const { signIn, signUp, resendConfirmation } = useAuth()
+  const { signIn, signInWithProvider, signUp, resendConfirmation } = useAuth()
   const { navigate, search } = useRouter()
   const pending = useMemo(() => readPendingJob(), [])
 
@@ -30,6 +53,7 @@ export default function AuthPage({ mode }: { mode: Mode }) {
   const [errors, setErrors] = useState<Errors>({})
   const [formError, setFormError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [oauthBusy, setOauthBusy] = useState<OAuthProvider | null>(null)
   const [sentTo, setSentTo] = useState<string | null>(null)
   const [resendNote, setResendNote] = useState<string | null>(null)
 
@@ -40,9 +64,11 @@ export default function AuthPage({ mode }: { mode: Mode }) {
 
   const urlNote = search.get('error') === 'link'
     ? 'That sign-in link did not work. Open the newest email we sent, or sign in again.'
-    : search.get('expired') === '1'
-      ? 'Your session expired. Sign in again to continue.'
-      : null
+    : search.get('error') === 'oauth'
+      ? 'Sign-in with that account was cancelled or did not finish. Try again, or use email and password.'
+      : search.get('expired') === '1'
+        ? 'Your session expired. Sign in again to continue.'
+        : null
 
   function validate(): Errors {
     const next: Errors = {}
@@ -83,6 +109,19 @@ export default function AuthPage({ mode }: { mode: Mode }) {
     }
 
     navigate(nextPath, { replace: true })
+  }
+
+  async function onProvider(provider: OAuthProvider) {
+    if (busy || oauthBusy) return
+    setFormError(null)
+    setOauthBusy(provider)
+    const result = await signInWithProvider(provider)
+    if (!result.ok) {
+      setFormError(result.message)
+      setOauthBusy(null)
+    }
+    // On success the browser leaves for the provider, so the buttons stay
+    // busy until the page unloads.
   }
 
   async function onResend() {
@@ -148,6 +187,34 @@ export default function AuthPage({ mode }: { mode: Mode }) {
           {urlNote}
         </p>
       )}
+
+      <div className="auth-oauth">
+        <button
+          type="button"
+          className="auth-oauth-btn auth-oauth-google"
+          onClick={() => onProvider('google')}
+          disabled={oauthBusy !== null || busy}
+        >
+          <GoogleIcon />
+          <span>{oauthBusy === 'google' ? 'Opening Google…' : 'Continue with Google'}</span>
+        </button>
+        <button
+          type="button"
+          className="auth-oauth-btn auth-oauth-linkedin"
+          onClick={() => onProvider('linkedin_oidc')}
+          disabled={oauthBusy !== null || busy}
+        >
+          <LinkedInIcon />
+          <span>{oauthBusy === 'linkedin_oidc' ? 'Opening LinkedIn…' : 'Continue with LinkedIn'}</span>
+        </button>
+      </div>
+      <p className="auth-oauth-note">
+        We receive only your name, email address and profile picture from Google or LinkedIn. We use them only to
+        sign you in. We never post for you or sell your data.
+      </p>
+      <div className="auth-divider" aria-hidden="true">
+        <span>or use email</span>
+      </div>
 
       <form className="auth-form" onSubmit={onSubmit} noValidate>
         {formError && (
@@ -282,7 +349,8 @@ export default function AuthPage({ mode }: { mode: Mode }) {
         {isSignup && (
           <p className="auth-legal">
             By creating an account you agree to the Jobora Terms of Service and Privacy Policy. We use your email
-            only for your account and job updates you ask for.
+            only for your account and job updates you ask for. If you continue with Google or LinkedIn, we also
+            receive your name and profile picture and use them only for your account.
           </p>
         )}
 

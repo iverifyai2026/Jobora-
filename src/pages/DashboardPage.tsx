@@ -22,11 +22,12 @@ import { EMPTY_FILTERS, formatNumber } from '../lib/filters'
 import type { Filters } from '../lib/filters'
 import { jobPath } from '../lib/jobPath'
 import { jobRepository } from '../lib/jobsRepository'
+import { SUPPORT_EMAIL } from '../lib/contact'
 import { isEnglishListing } from '../lib/language'
 import { clearPendingJob, readPendingJob } from '../lib/pendingJob'
 import { useRouter } from '../lib/router'
 
-const FEEDBACK_EMAIL = 'jobora2026@gmail.com'
+const FEEDBACK_EMAIL = SUPPORT_EMAIL
 const WORLD = { west: -180, south: -90, east: 180, north: 90 }
 const MATCH_COUNT = 6
 
@@ -44,6 +45,7 @@ export default function DashboardPage() {
   const [profile, setProfile] = useState<CareerProfile>(emptyCareer)
   const loadedFor = useRef<string | null>(null)
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
+  const [matchVersion, setMatchVersion] = useState(0)
 
   const [matches, setMatches] = useState<Job[]>([])
   const [matchTotal, setMatchTotal] = useState(0)
@@ -119,7 +121,7 @@ export default function DashboardPage() {
     }
     // The selects drive the matches directly, so a new pick refreshes them.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [profile.role, profile.workType, profile.employmentType, profile.country])
+  }, [profile.role, profile.workType, profile.employmentType, profile.country, matchVersion])
 
   const countries = useMemo(
     () => [...new Set(CITIES.map((city) => city.country))].sort((a, b) => a.localeCompare(b)),
@@ -142,6 +144,7 @@ export default function DashboardPage() {
       return
     }
     setProfile(result.profile)
+    setMatchVersion((version) => version + 1)
     setSaveState('saved')
     toast('Saved to your account.', 'success')
   }

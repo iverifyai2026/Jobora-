@@ -11,9 +11,10 @@ type Props = {
   /** Company details and the application link need an account. */
   unlocked: boolean
   onRequireAuth: (job: Job) => void
+  onRequireSignIn: (job: Job) => void
 }
 
-export default function JobPreview({ job, onClose, unlocked, onRequireAuth }: Props) {
+export default function JobPreview({ job, onClose, unlocked, onRequireAuth, onRequireSignIn }: Props) {
   const remote = job.workArrangement === 'Remote'
   const reduceMotion = useReducedMotion()
 
@@ -110,7 +111,7 @@ export default function JobPreview({ job, onClose, unlocked, onRequireAuth }: Pr
           </Button>
           <p className="preview-lock-alt">
             Already a member?{' '}
-            <button type="button" className="link-btn" onClick={() => onRequireAuth(job)}>
+            <button type="button" className="link-btn" onClick={() => onRequireSignIn(job)}>
               Sign in to unlock
             </button>
           </p>
