@@ -1,5 +1,87 @@
-# Jobora-
-AI job platform 
+<p align="center"><img src="public/logo.svg" alt="Jobora logo" width="80" height="80"></p>
+<h1 align="center">Jobora</h1>
+<p align="center"><strong>Discover jobs around the world, one place at a time.</strong><br>Explore opportunities on a map, search by location, or browse them in a list.</p>
+<p align="center"><a href="https://tryjobora.com/">Explore Jobora</a> · <a href="#getting-started">Get started</a> · <a href="#documentation">Documentation</a> · <a href="#project-structure">Project structure</a></p>
+<p align="center">
+<a href="https://react.dev/"><img src="https://img.shields.io/badge/React-18-087EA4?style=flat-square&amp;logo=react&amp;logoColor=white" alt="React 18"></a>
+<a href="https://www.typescriptlang.org/"><img src="https://img.shields.io/badge/TypeScript-5-3178C6?style=flat-square&amp;logo=typescript&amp;logoColor=white" alt="TypeScript 5"></a>
+<a href="https://vite.dev/"><img src="https://img.shields.io/badge/Vite-5-646CFF?style=flat-square&amp;logo=vite&amp;logoColor=white" alt="Vite 5"></a>
+<a href="https://maplibre.org/"><img src="https://img.shields.io/badge/MapLibre-5-396CB2?style=flat-square&amp;logo=maplibre&amp;logoColor=white" alt="MapLibre GL 5"></a>
+<a href="https://supabase.com/"><img src="https://img.shields.io/badge/Supabase-Auth%20%2B%20Postgres-168855?style=flat-square&amp;logo=supabase&amp;logoColor=white" alt="Supabase Auth and Postgres"></a>
+<a href="https://workers.cloudflare.com/"><img src="https://img.shields.io/badge/Cloudflare-Workers-F38020?style=flat-square&amp;logo=cloudflare&amp;logoColor=white" alt="Cloudflare Workers"></a>
+</p>
+
+---
+
+## Explore Jobora
+
+Jobora brings job discovery to an interactive map. Search and filter listings, explore locations, or switch to list view. Listings without map coordinates remain available in the list.
+
+- **Map and list:** Browse opportunities by location and move between map and list views.
+- **Search and filters:** Narrow listings by role, country, work type and more.
+- **Job data:** Ingest and maintain listings from Headcount Labs and freehire.
+- **Accounts:** Sign in using Supabase Auth.
+
+## Quick navigation
+
+| Start here | Build and operate |
+| --- | --- |
+| [Getting started](#getting-started) | [Project structure](#project-structure) |
+| [Technology stack](#technology-stack) | [Headcount Labs ingestion](#job-ingestion-headcount-labs) |
+| [Accounts and sign-in](#accounts-and-sign-in) | [freehire ingestion](#job-ingestion-freehire) |
+| [Reading the database](#reading-the-database) | [Pages and search indexing](#pages-and-search-indexing) |
+
+## Technology stack
+
+| Area | Technologies |
+| --- | --- |
+| Application | React, TypeScript and Vite |
+| Maps | MapLibre GL |
+| Data and authentication | SQLite, PostgreSQL, Supabase and Supabase Auth |
+| Server and deployment | Node.js and Cloudflare Workers |
+| Interface | Lucide React and Framer Motion |
+
+## Getting started
+
+**Prerequisites:** Node.js 24 and npm. Node 24 is used by the ingestion and local API scripts for native TypeScript and SQLite support.
+
+```bash
+git clone https://github.com/iverifyai2026/Jobora-.git
+cd Jobora-
+npm ci
+```
+
+Start the app with bundled demonstration data:
+
+```bash
+VITE_JOBORA_API_URL=demo npm run dev
+```
+
+Open **http://localhost:3000**. For Windows PowerShell, use `$env:VITE_JOBORA_API_URL="demo"; npm run dev` instead. For real job data, see [Reading the database](#reading-the-database). Ingestion and cloud deployment need additional configuration described below.
+
+> **Security:** Keep API keys, database credentials and Supabase service-role keys out of the repository and browser. Use environment variables or a secret store.
+
+## Project structure
+
+| Path | Purpose |
+| --- | --- |
+| [`src/`](src/) | React application, map, pages and client utilities |
+| [`api/`](api/) | Local job-reading API |
+| [`ingest/`](ingest/) | Job ingestion and synchronization scripts |
+| [`supabase/`](supabase/) | Database SQL and functions |
+| [`worker/`](worker/) | Cloudflare Worker and page rendering |
+| [`public/`](public/) | Static assets |
+
+## Documentation
+
+- [Headcount Labs ingestion](#job-ingestion-headcount-labs)
+  - [Commands](#commands) · [Environment](#environment) · [Supabase](#cloud-copy-supabase) · [Cloudflare Worker](#cloudflare-worker-database-path)
+- [freehire ingestion](#job-ingestion-freehire)
+- [Accounts and sign-in](#accounts-and-sign-in)
+- [Reading the database](#reading-the-database)
+- [Pages and search indexing](#pages-and-search-indexing)
+
+---
 
 ## Job ingestion (Headcount Labs)
 
