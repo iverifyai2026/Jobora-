@@ -20,7 +20,7 @@ import {
 import type { FilterPage } from '../src/lib/filterPages'
 import { isEnglishListing } from '../src/lib/language'
 import { normalisePath, SITE_ORIGIN } from '../src/lib/seoPages'
-import { escapeHtml } from './html'
+import { brandLinkHtml, escapeHtml } from './html'
 import { handleJobs } from './jobsApi'
 import { htmlResponse, notFoundPage, readShell, renderDocument, siteFooterHtml } from './pages'
 import type { Env } from './supabase'
@@ -96,7 +96,7 @@ function bodyHtml(page: FilterPage, jobs: Job[], intro: string): string {
 
   return `<div style="min-height:100vh;background:#050505;color:#f7f9f4;font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif;padding:32px 20px 48px">
   <div style="max-width:720px;margin:0 auto">
-    <a href="/home" style="display:inline-flex;align-items:center;gap:8px;color:#c6ff3f;text-decoration:none;font-weight:600;font-size:17px">jobora</a>
+    ${brandLinkHtml()}
     <nav style="margin:20px 0 36px;display:flex;flex-wrap:wrap;gap:16px;font-size:14px">
       <a href="/" style="color:#c8cec3;text-decoration:none">All jobs</a>
       <a href="/home" style="color:#c8cec3;text-decoration:none">Job map</a>
@@ -124,7 +124,7 @@ export async function handleFilterPage(request: Request, env: Env): Promise<Resp
   if (!PREFIXES.some((prefix) => path.startsWith(prefix))) return null
 
   const page = filterPageForPath(path)
-  if (!page) return notFoundPage(request)
+  if (!page) return await notFoundPage(request, env)
 
   const jobs = await filterJobs(request, env, page).catch(() => [] as Job[])
   const intro = filterPageIntro(page, jobs.length)
@@ -132,7 +132,7 @@ export async function handleFilterPage(request: Request, env: Env): Promise<Resp
   const metaDescription = filterPageMetaDescription(page, jobs.length)
 
   const template = await readShell(request, env)
-  if (!template) return notFoundPage(request)
+  if (!template) return await notFoundPage(request, env)
 
   const html = renderDocument(template, {
     path: page.path,
@@ -141,6 +141,7 @@ export async function handleFilterPage(request: Request, env: Env): Promise<Resp
     index: true,
     jsonLd: jsonLd(page, jobs, metaTitle, metaDescription),
     body: bodyHtml(page, jobs, intro),
+    monetag: true,
   })
   return htmlResponse(request, html)
 }

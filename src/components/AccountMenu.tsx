@@ -5,8 +5,13 @@ import { displayName, initialsFor, useAuth } from '../lib/auth'
 import { useRouter } from '../lib/router'
 import { Button } from './ui'
 
+type Props = {
+  /** One plain Sign in link, for the compact home header. */
+  minimal?: boolean
+}
+
 /** Sign-in entry points for a visitor, or the account menu for a member. */
-export default function AccountMenu() {
+export default function AccountMenu({ minimal = false }: Props) {
   const { user, ready, signOut } = useAuth()
   const { navigate } = useRouter()
   const [open, setOpen] = useState(false)
@@ -31,6 +36,13 @@ export default function AccountMenu() {
   if (!ready) return <span className="account-placeholder" aria-hidden="true" />
 
   if (!user) {
+    if (minimal) {
+      return (
+        <button type="button" className="home-signin-btn" onClick={() => navigate('/login')}>
+          Sign in
+        </button>
+      )
+    }
     return (
       <div className="auth-actions">
         <Button variant="ghost" size="sm" icon={<LogIn size={15} aria-hidden="true" />} onClick={() => navigate('/login')}>

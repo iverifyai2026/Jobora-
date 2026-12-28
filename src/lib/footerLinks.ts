@@ -9,6 +9,7 @@
 import { CITIES } from '../data/cities'
 import { CATEGORY_LINKS, WORK_TYPE_LINKS } from './browseLinks'
 import { COUNTRY_PAGES } from './filterPages'
+import { TOOL_INDEX, TOOLS } from './tools'
 
 export type FooterItem = {
   label: string
@@ -69,6 +70,13 @@ export const FOOTER_GROUPS: FooterGroup[] = [
       { label: 'How it works', href: '/howitworks' },
       { label: 'Pricing', href: '/pricing' },
       { label: 'Blog', href: '/blog' },
+    ],
+  },
+  {
+    title: 'Tools',
+    links: [
+      { label: TOOL_INDEX.navLabel, href: TOOL_INDEX.path },
+      ...TOOLS.map((tool) => ({ label: tool.navLabel, href: tool.path })),
     ],
   },
   {

@@ -4,6 +4,7 @@ import { BrandMark, Button } from './ui'
 const LINKS = [
   { path: '/home', label: 'Job map' },
   { path: '/lists', label: 'Job list' },
+  { path: '/tools', label: 'Tools' },
   { path: '/pricing', label: 'Pricing' },
   { path: '/blog', label: 'Blog' },
 ]
@@ -27,8 +28,8 @@ export default function SiteHeader() {
             <button
               key={link.path}
               type="button"
-              className={`site-nav-link${path === link.path ? ' is-active' : ''}`}
-              aria-current={path === link.path ? 'page' : undefined}
+              className={`site-nav-link${path === link.path || (link.path === '/tools' && path.startsWith('/tools/')) ? ' is-active' : ''}`}
+              aria-current={path === link.path || (link.path === '/tools' && path.startsWith('/tools/')) ? 'page' : undefined}
               onClick={() => navigate(link.path)}
             >
               {link.label}

@@ -20,6 +20,8 @@ export default function SitePage({ slug }: { slug: Slug }) {
 
   const [articles, setArticles] = useState<Article[]>([])
   const [articlesState, setArticlesState] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle')
+  // Drafts stay out of the public blog list, so every card opens a live post.
+  const blogPosts = articles.filter((article) => article.published)
 
   useEffect(() => {
     if (!section) return
@@ -86,14 +88,14 @@ export default function SitePage({ slug }: { slug: Slug }) {
           </EmptyState>
         )}
 
-        {section === 'blog' && articlesState === 'ready' && articles.length === 0 && (
+        {section === 'blog' && articlesState === 'ready' && blogPosts.length === 0 && (
           <EmptyState icon={<FileText size={20} />}>No posts yet. Check back soon.</EmptyState>
         )}
 
         {/* A blog post has its own address and page, so the blog lists links. */}
-        {section === 'blog' && articles.length > 0 && (
+        {section === 'blog' && blogPosts.length > 0 && (
           <StaggerGroup as="section" className="site-articles site-blog-grid" aria-label="Blog posts">
-            {articles.map((article, index) => (
+            {blogPosts.map((article, index) => (
               <StaggerItem key={article.id} index={index}>
               <a
                 className="site-article site-article-link"
@@ -103,6 +105,9 @@ export default function SitePage({ slug }: { slug: Slug }) {
                   navigate(articlePath(article.id))
                 }}
               >
+                {article.image_url && (
+                  <img className="site-article-thumb" src={article.image_url} alt="" loading="lazy" />
+                )}
                 <p className="site-article-date">
                   <CalendarDays size={13} aria-hidden="true" />
                   {articleDate(article.created_at)}
@@ -137,6 +142,7 @@ export default function SitePage({ slug }: { slug: Slug }) {
                   )}
                 </p>
                 <h2 className="site-article-title">{article.title}</h2>
+                {article.image_url && <img className="site-article-hero" src={article.image_url} alt={article.title} />}
                 {article.summary && <p className="site-article-summary">{article.summary}</p>}
                 <ArticleBody body={article.body} />
               </article>

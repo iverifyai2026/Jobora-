@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ArrowUpRight, CalendarDays, Newspaper, TriangleAlert } from 'lucide-react'
+import AdsterraBanner, { ADS_ENABLED, ADSTERRA_300X250_CODE } from '../components/AdsterraBanner'
 import ArticleBody from '../components/ArticleBody'
 import SiteFooter from '../components/SiteFooter'
 import SiteHeader from '../components/SiteHeader'
@@ -113,7 +114,23 @@ export default function BlogPostPage({ id }: { id: string }) {
               </p>
               {article.summary && <p className="site-page-intro">{article.summary}</p>}
             </header>
-            <ArticleBody body={article.body} />
+            {article.image_url && (
+              <img className="site-article-hero" src={article.image_url} alt={article.title} />
+            )}
+            <ArticleBody
+              body={article.body}
+              ad={
+                ADS_ENABLED ? (
+                  <AdsterraBanner
+                    code={ADSTERRA_300X250_CODE}
+                    width={300}
+                    height={250}
+                    reloadKey={article.id}
+                    className="site-article-ad"
+                  />
+                ) : null
+              }
+            />
           </article>
         )}
 

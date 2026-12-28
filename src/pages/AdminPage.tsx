@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
-import type { FormEvent } from 'react'
+import type { ChangeEvent, FormEvent } from 'react'
 import AccountMenu from '../components/AccountMenu'
 import { BrandMark, Button, Input, Textarea, useToast } from '../components/ui'
-import { ARTICLE_SECTIONS, deleteArticle, isAdmin, listArticles, saveArticle } from '../lib/articles'
+import { ARTICLE_SECTIONS, deleteArticle, isAdmin, listArticles, saveArticle, uploadArticleImage } from '../lib/articles'
 import type { Article, ArticleSection } from '../lib/articles'
 import { useAuth } from '../lib/auth'
 import { useRouter } from '../lib/router'
@@ -27,6 +27,8 @@ export default function AdminPage() {
   const [editingId, setEditingId] = useState<string | null>(null)
   const [title, setTitle] = useState('')
   const [summary, setSummary] = useState('')
+  const [imageUrl, setImageUrl] = useState('')
+  const [imageUploading, setImageUploading] = useState(false)
   const [body, setBody] = useState('')
   const [published, setPublished] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -85,6 +87,7 @@ export default function AdminPage() {
     setEditingId(null)
     setTitle('')
     setSummary('')
+    setImageUrl('')
     setBody('')
     setPublished(true)
   }
@@ -93,9 +96,25 @@ export default function AdminPage() {
     setEditingId(article.id)
     setTitle(article.title)
     setSummary(article.summary ?? '')
+    setImageUrl(article.image_url ?? '')
     setBody(article.body)
     setPublished(article.published)
     window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  async function onPickImage(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file || imageUploading) return
+    setImageUploading(true)
+    const result = await uploadArticleImage(file)
+    setImageUploading(false)
+    if (!result.ok) {
+      toast(result.message, 'error')
+      return
+    }
+    setImageUrl(result.url)
+    toast('Image uploaded.', 'success')
   }
 
   function addFooterLink() {
@@ -144,6 +163,10 @@ export default function AdminPage() {
       toast('Write at least 20 characters of text.', 'error')
       return
     }
+    if (imageUploading) {
+      toast('Wait for the image to finish uploading.', 'error')
+      return
+    }
 
     setSaving(true)
     const result = await saveArticle({
@@ -151,6 +174,7 @@ export default function AdminPage() {
       section,
       title,
       summary,
+      image_url: imageUrl,
       body,
       published,
     })
@@ -172,6 +196,7 @@ export default function AdminPage() {
       section: article.section,
       title: article.title,
       summary: article.summary ?? '',
+      image_url: article.image_url ?? '',
       body: article.body,
       published: !article.published,
     })
@@ -329,6 +354,34 @@ export default function AdminPage() {
               onChange={(event) => setSummary(event.target.value)}
             />
 
+            <div className="admin-image-field">
+              <label className="admin-image-label" htmlFor="article-image">
+                Cover image (optional)
+              </label>
+              <div className="admin-image-pick">
+                <input
+                  id="article-image"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+                  onChange={onPickImage}
+                  disabled={imageUploading}
+                />
+                {imageUploading && <span className="admin-image-note">Uploading…</span>}
+              </div>
+              <p className="admin-image-hint">
+                Shown as the thumbnail above the title on the blog list, then below the title on the article page. Max
+                5 MB.
+              </p>
+              {imageUrl && (
+                <div className="admin-image-preview">
+                  <img src={imageUrl} alt="Article cover preview" />
+                  <Button variant="secondary" size="sm" onClick={() => setImageUrl('')}>
+                    Remove image
+                  </Button>
+                </div>
+              )}
+            </div>
+
             <Textarea
               id="article-body"
               label="Text"
@@ -346,7 +399,7 @@ export default function AdminPage() {
             </label>
 
             <div className="dash-form-foot">
-              <Button variant="primary" type="submit" disabled={saving}>
+              <Button variant="primary" type="submit" disabled={saving || imageUploading}>
                 {saving ? 'Saving…' : editingId ? 'Save changes' : 'Add article'}
               </Button>
               {editingId && (

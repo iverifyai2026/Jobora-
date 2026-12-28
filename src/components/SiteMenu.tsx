@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { CircleDollarSign, FileText, Globe, Info, List, Menu, PenLine, ShieldCheck, X } from 'lucide-react'
+import { CircleDollarSign, FileText, Globe, Info, List, Menu, PenLine, ShieldCheck, Wrench, X } from 'lucide-react'
 import { useRouter } from '../lib/router'
 import { Button } from './ui'
 
@@ -9,6 +9,7 @@ export const SITE_PAGES = [
   { path: '/aboutus', label: 'About us', icon: Info },
   { path: '/blog', label: 'Blog', icon: FileText },
   { path: '/pricing', label: 'Pricing', icon: CircleDollarSign },
+  { path: '/tools', label: 'Tools', icon: Wrench },
 ] as const
 
 /** Legal pages sit under a divider, so the main menu stays short. */
@@ -17,8 +18,13 @@ const LEGAL_PAGES = [
   { path: '/terms', label: 'Terms of service', icon: PenLine },
 ] as const
 
+type Props = {
+  /** Show the label beside the icon, as a dark pill button. */
+  withLabel?: boolean
+}
+
 /** Menu button in the top right that opens the site pages. */
-export default function SiteMenu() {
+export default function SiteMenu({ withLabel = false }: Props) {
   const { navigate } = useRouter()
   const [open, setOpen] = useState(false)
   const wrapRef = useRef<HTMLDivElement>(null)
@@ -44,14 +50,16 @@ export default function SiteMenu() {
       <Button
         variant="secondary"
         size="sm"
-        className={`menu-btn${open ? ' is-open' : ''}`}
+        className={`menu-btn${withLabel ? ' menu-btn--pill' : ''}${open ? ' is-open' : ''}`}
         onClick={() => setOpen((prev) => !prev)}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label="Open site menu"
         title="Menu"
         icon={open ? <X size={18} /> : <Menu size={18} />}
-      />
+      >
+        {withLabel ? 'Menu' : undefined}
+      </Button>
 
       {open && (
         <div className="site-menu" role="menu">

@@ -3,6 +3,7 @@ import { ArrowUpRight, Inbox, Lock } from 'lucide-react'
 import type { Job } from '../data/jobs'
 import type { CityGroup } from '../lib/cityCards'
 import { formatNumber } from '../lib/filters'
+import { jobPath } from '../lib/jobPath'
 import { Button, EmptyState, JobCard, Modal, StaggerGroup, StaggerItem } from './ui'
 
 type Props = {
@@ -63,9 +64,7 @@ export default function CityJobsPanel({ city, jobs, onClose, unlocked, onRequire
               <div className="city-job-open">
                 <Button
                   variant="primary"
-                  href={job.url}
-                  target="_blank"
-                  rel="noreferrer"
+                  href={jobPath(job.id)}
                   block
                   iconAfter={<ArrowUpRight size={15} aria-hidden="true" />}
                 >

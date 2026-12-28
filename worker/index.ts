@@ -1,12 +1,14 @@
 /// <reference types="@cloudflare/workers-types" />
 import type { Env } from './supabase'
-import { handleJobs } from './jobsApi'
+import { handleJobLookup, handleJobs } from './jobsApi'
 import { describeClientFailure, inspectConfig, rpc } from './supabase'
 import { runFreehireCloseSync, runFreehireSync } from './freehire'
 import { handleBlogPost } from './blogPage'
 import { handleCityPage } from './cityPage'
 import { handleFilterPage } from './filterPage'
+import { handleJobPage } from './jobPage'
 import { handlePage, robotsTxt, sitemapXml } from './pages'
+import { handleToolPage } from './toolPage'
 import { loadFeaturedJobs } from './employers'
 import { runSync } from './sync'
 
@@ -153,6 +155,24 @@ export default {
       }
     }
 
+    if (url.pathname === '/api/job') {
+      // One job by ID: 200 live, 410 removed, 404 unknown. The job page uses
+      // this to show the role, or "This job is no longer available".
+      try {
+        const result = await handleJobLookup(request, env)
+        return new Response(JSON.stringify(result.body), {
+          status: result.status,
+          headers: {
+            'content-type': 'application/json; charset=utf-8',
+            'cache-control': 'no-store',
+          },
+        })
+      } catch (error) {
+        console.error('[jobora-job] lookup failed', error instanceof Error ? error.message : 'unknown error')
+        return Response.json({ error: 'database unavailable' }, { status: 500 })
+      }
+    }
+
     // No known API route matched. Answer as JSON so a typo or a trailing slash
     // under /api/ can never fall through to the SPA fallback and hand the
     // frontend index.html with a 200 status.
@@ -160,11 +180,19 @@ export default {
       return Response.json({ error: 'not found' }, { status: 404 })
     }
 
+    if (url.pathname === '/favicon.ico') {
+      return new Response(null, {
+        status: 301,
+        headers: { location: `${url.origin}/logo.svg`, 'cache-control': 'public, max-age=86400' },
+      })
+    }
+
     // Built files keep their own long-lived cache: send them straight on.
     if (
       url.pathname.startsWith('/assets/') ||
       url.pathname === '/og.png' ||
-      url.pathname === '/logo.svg'
+      url.pathname === '/logo.svg' ||
+      url.pathname === '/sw.js'
     ) {
       return env.ASSETS.fetch(request)
     }
@@ -196,6 +224,15 @@ export default {
 
     const post = await handleBlogPost(request, env)
     if (post) return post
+
+    // The free work tools: /tools and one page per tool.
+    const tool = await handleToolPage(request, env)
+    if (tool) return tool
+
+    // One job page: /job/<id>. A removed job answers with 410, an unknown ID
+    // with the shared 404 page.
+    const jobPage = await handleJobPage(request, env)
+    if (jobPage) return jobPage
 
     // A page. Each public address answers with its own title, description,
     // canonical link and page text, so search engines index it on its own.
