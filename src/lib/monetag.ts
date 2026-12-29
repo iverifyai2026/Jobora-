@@ -43,7 +43,7 @@ export function normaliseMonetagPath(path: string): string {
 }
 
 /** One switch for the In-Page Push tag. Set it to true to show the ads again. */
-export const MONETAG_ENABLED = true
+export const MONETAG_ENABLED = false
 
 /** True when the page at this address may load the In-Page Push tag. */
 export function isMonetagAllowed(path: string): boolean {
